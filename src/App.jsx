@@ -6,6 +6,7 @@ import ScrollToTop from './components/ScrollToTop'
 import { ProtectedRoute, RoleRoute } from './components/ProtectedRoute'
 import Home from './pages/Home'
 import About from './pages/About'
+import AppDownload from './pages/AppDownload'
 import Pricing from './pages/Pricing'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -40,6 +41,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/haqida" element={<About />} />
             <Route path="/narxlar" element={<Pricing />} />
+            <Route path="/ilova" element={<AppDownload />} />
             <Route path="/maxfiylik" element={<Privacy />} />
             <Route path="/shartlar" element={<Terms />} />
             <Route path="/login" element={<Login />} />

@@ -1,0 +1,14 @@
+{
+  "appId": "uz.agroserv.app",
+  "appName": "AgroServ",
+  "webDir": "dist",
+  "server": {
+    "url": "https://agroserv-lake.vercel.app",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#f3f0e4",
+    "allowMixedContent": false
+  }
+}

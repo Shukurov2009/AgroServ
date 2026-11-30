@@ -11,6 +11,8 @@
     "db:init": "node --env-file=.env.local scripts/init-db.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "@hookform/resolvers": "^5.9.2",
     "@react-oauth/google": "^0.13.5",
     "@tailwindcss/vite": "^4.3.3",
@@ -35,6 +37,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",

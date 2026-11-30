@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Mail, MapPin, Phone, Send, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Mail, MapPin, Phone, Send, ShieldCheck, Smartphone } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useStore } from '../context/StoreContext'
 import Logo from './Logo'
@@ -11,6 +11,7 @@ const PLATFORM_LINKS = [
   { to: '/ishlar', label: "Ish o'rinlari" },
   { to: '/videolar', label: 'Videolar' },
   { to: '/ai-maslahatchi', label: 'AI maslahatchi' },
+  { to: '/ilova', label: 'Mobil ilova' },
 ]
 
 const COMPANY_LINKS = [
@@ -85,6 +86,12 @@ export default function Footer() {
                 Telegram: @agroserv_uz
               </a>
             </div>
+            <Link
+              to="/ilova"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-lime-300 px-4 py-2 text-[11px] font-black text-emerald-950 transition hover:bg-lime-200"
+            >
+              <Smartphone size={14} /> Mobil ilova · APK
+            </Link>
           </div>
 
           <div className="lg:col-span-2">

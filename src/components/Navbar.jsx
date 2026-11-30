@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
+  ArrowRight,
   ChevronDown,
   LayoutDashboard,
   LogOut,
@@ -9,6 +10,7 @@ import {
   Send,
   ShieldCheck,
   ShoppingCart,
+  Smartphone,
   Store,
   User,
   Wrench,
@@ -27,6 +29,7 @@ const NAV_ITEMS = [
   { to: '/videolar', label: 'Videolar' },
   { to: '/ai-maslahatchi', label: 'AI maslahatchi' },
   { to: '/haqida', label: 'Haqida' },
+  { to: '/ilova', label: 'Ilova' },
 ]
 
 export default function Navbar() {
@@ -59,7 +62,7 @@ export default function Navbar() {
   const roleInfo = currentUser ? ROLES[currentUser.role] : null
 
   return (
-    <header className="sticky top-0 z-50">
+    <header className="app-topbar sticky top-0 z-50">
       <div className="hidden bg-emerald-950 text-emerald-100/75 md:block">
         <div className="container-page flex h-9 items-center justify-between text-[11px] font-semibold">
           <div className="flex items-center gap-5">
@@ -245,6 +248,21 @@ export default function Navbar() {
                 </NavLink>
               ))}
             </nav>
+            <Link
+              to="/ilova"
+              className="mt-3 flex items-center gap-3 rounded-2xl bg-emerald-950 p-3 text-white shadow-[0_18px_40px_-26px_rgba(8,31,19,0.9)]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lime-300/15 text-lime-300">
+                <Smartphone size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-black">AgroServ ilovasi</span>
+                <span className="block text-[10px] text-emerald-100/60">
+                  APK yuklab oling yoki o'rnating
+                </span>
+              </span>
+              <ArrowRight size={15} className="shrink-0 text-lime-300" />
+            </Link>
             {!currentUser && (
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Link to="/login" className="btn btn-secondary">

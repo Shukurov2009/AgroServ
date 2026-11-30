@@ -1,0 +1,56 @@
+{
+  "id": "/",
+  "name": "AgroServ — Agro xizmatlar platformasi",
+  "short_name": "AgroServ",
+  "description": "Bozor, agro texnika, xizmatlar, ish o'rinlari, videolar va AI agronom — bitta platformada.",
+  "lang": "uz",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#f3f0e4",
+  "theme_color": "#14532d",
+  "categories": ["shopping", "business", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bozor",
+      "short_name": "Bozor",
+      "url": "/bozor",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "AI maslahatchi",
+      "short_name": "AI agronom",
+      "url": "/ai-maslahatchi",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Savat",
+      "short_name": "Savat",
+      "url": "/savat",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

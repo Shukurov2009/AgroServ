@@ -10,6 +10,7 @@ import {
   Package,
   Search,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Store,
   TrendingUp,
@@ -180,6 +181,12 @@ export default function Home() {
                 <span className="flex items-center gap-1.5">
                   <Bot size={14} className="text-emerald-700" /> AI agronom
                 </span>
+                <Link
+                  to="/ilova"
+                  className="flex items-center gap-1.5 text-emerald-800 underline decoration-lime-500 decoration-2 underline-offset-4 transition hover:text-emerald-950"
+                >
+                  <Smartphone size={14} /> Telefonga o'rnatish
+                </Link>
               </div>
             </div>
 
@@ -581,6 +588,35 @@ export default function Home() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* MOBILE APP */}
+      <section className="container-page pt-4 sm:pt-6">
+        <Link
+          to="/ilova"
+          className="group flex flex-col gap-4 rounded-[1.8rem] border border-emerald-950/10 bg-white/60 p-4 shadow-[0_24px_60px_-46px_rgba(8,31,19,0.7)] backdrop-blur transition hover:border-lime-500/40 hover:bg-white/85 sm:flex-row sm:items-center sm:p-5"
+        >
+          <img
+            src="/logo.svg"
+            alt=""
+            className="h-14 w-14 shrink-0 rounded-[18px] shadow-sm transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-lime-100 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-emerald-800">
+              <Smartphone size={11} /> Mobil ilova
+            </span>
+            <p className="mt-2 text-base font-black tracking-tight text-emerald-950 sm:text-lg">
+              AgroServ — telefoningizda
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-stone-500">
+              APK yuklab oling yoki brauzerdan o'rnating. Bozor, xizmatlar va AI agronom har doim
+              yoningizda.
+            </p>
+          </div>
+          <span className="btn btn-dark btn-sm shrink-0">
+            Ilovani olish <ArrowRight size={14} />
+          </span>
+        </Link>
       </section>
 
       {/* CTA */}
