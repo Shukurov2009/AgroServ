@@ -17,12 +17,13 @@ export default function VideoCard({ video, onPlay, showDelete = false }) {
 
   return (
     <article className="card hover-lift group overflow-hidden">
-      <button type="button" onClick={() => onPlay?.(video)} className="relative block h-44 w-full overflow-hidden text-left">
+      <button
+        type="button"
+        onClick={() => onPlay?.(video)}
+        className="relative block aspect-[16/10] w-full overflow-hidden bg-emerald-950 text-left"
+      >
         <div className={`absolute inset-0 bg-gradient-to-br ${video.gradient}`} />
-        <div className="pattern-grid absolute inset-0 opacity-20" />
-        <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/15 blur-2xl" />
-        <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/55 via-emerald-950/5 to-transparent" />
-        <span className="absolute inset-0 flex items-center justify-center text-6xl drop-shadow-lg transition-transform duration-500 group-hover:scale-110">
+        <span className="absolute inset-0 flex items-center justify-center text-5xl leading-none transition-transform duration-500 group-hover:scale-[1.06]">
           {video.emoji}
         </span>
         {thumbnail && (
@@ -30,41 +31,44 @@ export default function VideoCard({ video, onPlay, showDelete = false }) {
             src={thumbnail}
             alt={video.title}
             loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
             onError={(event) => {
               event.currentTarget.style.display = 'none'
             }}
           />
         )}
-        <span className="absolute left-3 top-3 rounded-full border border-white/20 bg-emerald-950/40 px-2.5 py-1 text-[9px] font-bold text-white backdrop-blur">
+        <span className="absolute inset-0 bg-emerald-950/15" />
+
+        <span className="absolute left-2.5 top-2.5 rounded-md bg-emerald-950/70 px-2 py-0.5 text-[9px] font-medium text-white">
           {video.category}
         </span>
-        <span className="absolute bottom-3 right-3 rounded-full bg-emerald-950/70 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+        <span className="absolute bottom-2.5 right-2.5 rounded-md bg-emerald-950/70 px-1.5 py-0.5 font-mono text-[9px] text-white">
           {video.duration}
         </span>
-        <span className="absolute inset-0 flex items-center justify-center bg-emerald-950/0 transition group-hover:bg-emerald-950/20">
-          <span className="flex h-12 w-12 scale-90 items-center justify-center rounded-full bg-lime-400 text-emerald-950 opacity-0 shadow-xl transition group-hover:scale-100 group-hover:opacity-100">
-            <Play size={20} className="ml-0.5 fill-emerald-950" />
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-emerald-950 shadow-[0_6px_18px_rgba(11,31,21,0.28)] transition-transform duration-300 group-hover:scale-105">
+            <Play size={17} className="ml-0.5 fill-emerald-950" />
           </span>
         </span>
       </button>
-      <div className="p-4">
+
+      <div className="p-3.5">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-extrabold leading-snug text-emerald-950">
+          <h3 className="line-clamp-2 min-h-[2.4rem] text-[13px] font-medium leading-snug tracking-[-0.01em] text-emerald-950">
             {video.title}
           </h3>
           {canDelete && (
             <button
               type="button"
               onClick={handleDelete}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-stone-400 transition hover:bg-rose-50 hover:text-rose-500"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-stone-400 transition hover:bg-rose-50 hover:text-rose-500"
               aria-label="O'chirish"
             >
               <Trash2 size={13} />
             </button>
           )}
         </div>
-        <div className="mt-2 flex items-center justify-between text-[10px] font-semibold text-stone-400">
+        <div className="mt-2 flex items-center justify-between text-[10px] text-stone-400">
           <span>{video.channel}</span>
           <span>{video.views} ko'rish</span>
         </div>

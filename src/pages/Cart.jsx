@@ -116,7 +116,7 @@ export default function Cart() {
           <div className="space-y-2.5">
             {cartItems.map((item) => (
               <div key={item.id} className="card flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
-                <Link to={`/mahsulot/${item.id}`} className={`relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br ${item.gradient}`}>
+                <Link to={`/mahsulot/${item.id}`} className={`relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-cream`}>
                   <span className="text-3xl drop-shadow">{item.emoji}</span>
                 </Link>
 
@@ -176,7 +176,7 @@ export default function Cart() {
               </div>
             ))}
 
-            <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-lime-50 p-4">
+            <div className="rounded-[14px] border border-emerald-950/10 bg-cream/60 p-4">
               <div className="flex items-start gap-2.5">
                 <Truck size={18} className="mt-0.5 shrink-0 text-emerald-600" />
                 <div className="flex-1">
@@ -187,7 +187,7 @@ export default function Cart() {
                   </p>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/80">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400"
+                      className="h-full rounded-full bg-emerald-700"
                       style={{ width: `${Math.min(100, (cartSubtotal / settings.freeDeliveryFrom) * 100)}%` }}
                     />
                   </div>

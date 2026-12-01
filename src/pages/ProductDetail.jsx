@@ -24,6 +24,7 @@ import { formatNumber, formatSom, initials } from '../lib/format'
 import ProductCard from '../components/ProductCard'
 import Stars from '../components/Stars'
 import EmptyState from '../components/EmptyState'
+import CategoryIcon from '../components/CategoryIcon'
 
 export default function ProductDetail() {
   const { id } = useParams()
@@ -137,7 +138,6 @@ export default function ProductDetail() {
           <div className="card overflow-hidden">
             <div className={`relative flex h-72 items-center justify-center bg-gradient-to-br ${product.gradient} sm:h-96`}>
               <div className="pattern-dots absolute inset-0 opacity-20" />
-              <div className="absolute -left-10 -top-10 h-40 w-40 rounded-full bg-white/20 blur-3xl" />
               <span className="relative text-[120px] drop-shadow-[0_20px_35px_rgba(0,0,0,0.2)] sm:text-[150px]">
                 {product.emoji}
               </span>
@@ -152,31 +152,37 @@ export default function ProductDetail() {
                 />
               )}
               {product.featured && (
-                <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-amber-600 shadow">
-                  ⭐ Top mahsulot
+                <span className="absolute left-4 top-4 rounded-md bg-emerald-950/85 px-2.5 py-1 text-[9px] font-medium uppercase tracking-[0.08em] text-lime-300">
+                  Tanlangan
                 </span>
               )}
               <button
                 type="button"
                 onClick={handleFavorite}
-                className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-stone-500 shadow transition hover:scale-105 hover:text-rose-500"
+                className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-950/10 bg-white/95 text-stone-500 transition hover:text-rose-500"
               >
-                <Heart size={18} className={favorite ? 'fill-rose-500 text-rose-500' : ''} />
+                <Heart size={17} className={favorite ? 'fill-rose-500 text-rose-500' : ''} />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 p-4">
-              {[
-                ['Kategoriya', category?.label || product.category, category?.icon || '🌱'],
-                ['Hudud', product.region, '📍'],
-                ['Holat', soldOut ? 'Tugagan' : 'Mavjud', soldOut ? '⛔' : '✅'],
-              ].map(([label, value, icon]) => (
-                <div key={label} className="rounded-xl bg-stone-50 p-2.5 text-center">
-                  <p className="text-lg">{icon}</p>
-                  <p className="mt-1 text-[9px] font-bold uppercase tracking-wide text-stone-400">{label}</p>
-                  <p className="mt-0.5 truncate text-[10px] font-bold text-emerald-950">{value}</p>
-                </div>
-              ))}
+            <div className="grid grid-cols-3 gap-px border-t border-emerald-950/10 bg-emerald-950/10">
+              <div className="bg-[#fffdf8] p-3 text-center">
+                <CategoryIcon id={category?.id} size={16} className="mx-auto text-emerald-700" />
+                <p className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">Kategoriya</p>
+                <p className="mt-0.5 truncate text-[10.5px] font-medium text-emerald-950">{category?.label || product.category}</p>
+              </div>
+              <div className="bg-[#fffdf8] p-3 text-center">
+                <MapPin size={16} strokeWidth={1.8} className="mx-auto text-emerald-700" />
+                <p className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">Hudud</p>
+                <p className="mt-0.5 truncate text-[10.5px] font-medium text-emerald-950">{product.region}</p>
+              </div>
+              <div className="bg-[#fffdf8] p-3 text-center">
+                <Package size={16} strokeWidth={1.8} className="mx-auto text-emerald-700" />
+                <p className="mt-1.5 font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">Holat</p>
+                <p className={`mt-0.5 truncate text-[10.5px] font-medium ${soldOut ? 'text-rose-500' : 'text-emerald-950'}`}>
+                  {soldOut ? 'Tugagan' : 'Mavjud'}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -184,22 +190,23 @@ export default function ProductDetail() {
           <div>
             <div className="card p-5 sm:p-6">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className={`rounded-full border px-2.5 py-0.5 text-[9px] font-bold ${category?.soft}`}>
-                  {category?.icon} {category?.label}
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-950/12 px-2.5 py-1 text-[10px] font-medium text-emerald-900">
+                  <CategoryIcon id={category?.id} size={12} />
+                  {category?.label}
                 </span>
                 {product.condition && (
-                  <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                  <span className="rounded-md border border-emerald-950/12 px-2.5 py-1 text-[10px] font-medium text-stone-500">
                     {product.condition}
                   </span>
                 )}
                 {product.year && (
-                  <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                  <span className="rounded-md border border-emerald-950/12 px-2.5 py-1 text-[10px] font-medium text-stone-500">
                     {product.year} yil
                   </span>
                 )}
               </div>
 
-              <h1 className="mt-3 text-2xl font-black leading-tight tracking-tight text-emerald-950 sm:text-3xl">
+              <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.03em] text-emerald-950 sm:text-3xl">
                 {product.title}
               </h1>
 
@@ -216,22 +223,22 @@ export default function ProductDetail() {
 
               <p className="mt-4 text-sm leading-relaxed text-stone-600">{product.description}</p>
 
-              <div className="mt-5 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-lime-50 p-4">
+              <div className="mt-5 rounded-[12px] border border-emerald-950/10 bg-[#fffdf8] p-4">
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600">Narx</p>
-                    <p className="mt-0.5 text-2xl font-black text-emerald-800">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-stone-400">Narx</p>
+                    <p className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-emerald-950">
                       {formatNumber(product.price)}
-                      <span className="ml-1 text-xs font-bold text-emerald-600/70">so'm / {product.unit}</span>
+                      <span className="ml-1 text-[11px] font-normal text-stone-400">so'm / {product.unit}</span>
                     </p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${soldOut ? 'bg-rose-100 text-rose-600' : 'bg-white text-emerald-700'}`}>
+                  <span className={`rounded-md px-2.5 py-1 text-[10px] font-medium ${soldOut ? 'bg-rose-50 text-rose-600' : 'bg-cream text-stone-500'}`}>
                     {soldOut ? 'Omborda tugagan' : `Omborda ${formatNumber(product.stock)} ${product.unit}`}
                   </span>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                  <div className="flex items-center rounded-xl border border-emerald-200 bg-white">
+                  <div className="flex items-center rounded-lg border border-emerald-950/15 bg-white">
                     <button
                       type="button"
                       onClick={() => setQty((value) => Math.max(1, value - 1))}
@@ -245,7 +252,7 @@ export default function ProductDetail() {
                       min={1}
                       max={product.stock}
                       onChange={(event) => setQty(Math.min(product.stock, Math.max(1, Number(event.target.value) || 1)))}
-                      className="h-10 w-14 border-x border-emerald-100 text-center text-sm font-black text-emerald-950 outline-none"
+                      className="h-10 w-14 border-x border-emerald-950/10 text-center text-sm font-semibold text-emerald-950 outline-none"
                     />
                     <button
                       type="button"
@@ -265,19 +272,19 @@ export default function ProductDetail() {
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <div className="flex items-center gap-2 rounded-xl bg-stone-50 p-3">
-                  <Truck size={17} className="text-emerald-600" />
+                <div className="flex items-center gap-2 rounded-lg border border-emerald-950/10 bg-cream/50 p-3">
+                  <Truck size={17} strokeWidth={1.8} className="text-emerald-700" />
                   <div>
-                    <p className="text-[10px] font-bold text-emerald-950">Yetkazib berish</p>
+                    <p className="text-[10px] font-medium text-emerald-950">Yetkazib berish</p>
                     <p className="text-[9px] text-stone-400">
                       {formatSom(settings.freeDeliveryFrom)}dan bepul
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl bg-stone-50 p-3">
-                  <ShieldCheck size={17} className="text-emerald-600" />
+                <div className="flex items-center gap-2 rounded-lg border border-emerald-950/10 bg-cream/50 p-3">
+                  <ShieldCheck size={17} strokeWidth={1.8} className="text-emerald-700" />
                   <div>
-                    <p className="text-[10px] font-bold text-emerald-950">Xavfsiz to'lov</p>
+                    <p className="text-[10px] font-medium text-emerald-950">Xavfsiz to'lov</p>
                     <p className="text-[9px] text-stone-400">Karta yoki hamyon</p>
                   </div>
                 </div>
@@ -288,19 +295,19 @@ export default function ProductDetail() {
             <div className="card mt-4 p-5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-lime-100 text-base font-black text-emerald-700">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-emerald-50 text-base font-semibold text-emerald-700">
                     {seller?.avatar || initials(product.sellerName)}
                   </span>
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-stone-400">Sotuvchi</p>
-                    <p className="flex items-center gap-1 text-sm font-black text-emerald-950">
+                    <p className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-stone-400">Sotuvchi</p>
+                    <p className="flex items-center gap-1 text-sm font-semibold text-emerald-950">
                       {product.sellerName}
-                      <BadgeCheck size={14} className="text-emerald-500" />
+                      <BadgeCheck size={14} className="text-emerald-600" />
                     </p>
                     <p className="text-[10px] text-stone-400">{seller?.region || product.region}</p>
                   </div>
                 </div>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
+                <span className="rounded-md border border-emerald-950/12 px-2 py-0.5 text-[9px] font-medium text-emerald-800">
                   Tekshirilgan
                 </span>
               </div>
@@ -330,9 +337,9 @@ export default function ProductDetail() {
         {/* REVIEWS */}
         <div className="mt-6 grid gap-5 lg:grid-cols-[0.75fr_1.25fr]">
           <div className="card p-5">
-            <h2 className="text-base font-black text-emerald-950">Mijozlar bahosi</h2>
+            <h2 className="text-base font-semibold text-emerald-950">Mijozlar bahosi</h2>
             <div className="mt-3 flex items-end gap-3">
-              <p className="text-5xl font-black tracking-tight text-emerald-950">
+              <p className="text-5xl font-semibold tracking-[-0.04em] text-emerald-950">
                 {(product.rating || 0).toFixed(1)}
               </p>
               <div className="pb-1">
@@ -358,7 +365,7 @@ export default function ProductDetail() {
                 )
               })}
             </div>
-            <div className="mt-4 rounded-xl bg-emerald-50 p-3 text-[10px] leading-relaxed text-emerald-800">
+            <div className="mt-4 rounded-lg border border-emerald-950/10 bg-cream/50 p-3 text-[10px] leading-relaxed text-stone-600">
               <CheckCircle2 size={13} className="mb-1 text-emerald-600" />
               Faqat xarid qilgan foydalanuvchilar sharh qoldirishi tavsiya etiladi.
             </div>
@@ -366,8 +373,8 @@ export default function ProductDetail() {
 
           <div className="card p-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-black text-emerald-950">Sharhlar</h2>
-              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] font-bold text-stone-500">
+              <h2 className="text-base font-semibold text-emerald-950">Sharhlar</h2>
+              <span className="font-mono text-[10px] text-stone-400">
                 {productReviews.length} ta
               </span>
             </div>

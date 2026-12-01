@@ -754,7 +754,7 @@ export default function Checkout() {
                 <div className="mt-3 space-y-2">
                   {orderLines.map((line) => (
                     <div key={`${line.type}-${line.refId}`} className="flex items-center gap-2.5 rounded-xl bg-stone-50 p-2">
-                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${line.gradient}`}>
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-cream`}>
                         <span className="text-lg">{line.emoji}</span>
                       </span>
                       <div className="min-w-0 flex-1">
@@ -769,7 +769,7 @@ export default function Checkout() {
                 </div>
               ) : type === 'feature' ? (
                 <div className="mt-3 rounded-xl bg-amber-50 p-4">
-                  <span className={`flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br ${featureProduct.gradient} text-2xl`}>
+                  <span className={`flex h-14 w-14 items-center justify-center rounded-lg bg-cream text-2xl`}>
                     {featureProduct.emoji}
                   </span>
                   <p className="mt-2 text-sm font-black text-emerald-950">{featureProduct.title}</p>

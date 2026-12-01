@@ -511,9 +511,7 @@ export default function About() {
 
       {/* CTA */}
       <section className="container-page pb-16">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-700 via-emerald-800 to-emerald-950 p-7 text-white shadow-soft sm:p-10">
-          <div className="pattern-grid absolute inset-0 opacity-20" />
-          <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lime-400/20 blur-3xl" />
+        <div className="relative overflow-hidden rounded-[18px] bg-emerald-950 p-7 text-white shadow-soft sm:p-10">
           <div className="relative flex flex-col items-start justify-between gap-5 lg:flex-row lg:items-center">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-lime-300">

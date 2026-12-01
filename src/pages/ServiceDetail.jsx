@@ -106,46 +106,45 @@ export default function ServiceDetail() {
 
         <div className="mt-4 grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
           <div className="card overflow-hidden">
-            <div className={`relative min-h-64 bg-gradient-to-br ${service.gradient} p-6 text-white`}>
-              <div className="pattern-grid absolute inset-0 opacity-20" />
+            <div className="relative min-h-64 bg-emerald-950 p-6 text-white">
               <div className="relative flex items-start justify-between gap-4">
                 <div className="flex items-center gap-4">
-                  <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-white/40 bg-white/20 text-2xl font-black backdrop-blur">
+                  <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[14px] border border-white/10 bg-white/[0.06] text-2xl font-semibold text-lime-300">
                     {initials(service.name)}
                   </span>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <h1 className="text-2xl font-black leading-tight">{service.name}</h1>
-                      {service.verified && <BadgeCheck size={19} className="fill-white/20" />}
+                      <h1 className="text-2xl font-semibold leading-tight tracking-[-0.03em]">{service.name}</h1>
+                      {service.verified && <BadgeCheck size={19} className="text-lime-300" />}
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-white/80">
+                    <p className="mt-1 text-xs text-emerald-100/55">
                       {service.age} yosh · {service.experience} yil tajriba
                     </p>
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide backdrop-blur">
-                      {isWorker ? '🔧 Texnika ustasi' : '🌿 Agronom'}
+                    <span className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-lime-300">
+                      {isWorker ? 'Texnika ustasi' : 'Agronom'}
                     </span>
                   </div>
                 </div>
-                <div className="hidden shrink-0 rounded-xl bg-white/15 p-3 text-center backdrop-blur sm:block">
-                  <p className="text-2xl font-black">{service.rating.toFixed(1)}</p>
-                  <div className="mt-0.5 flex gap-0.5 text-amber-300">
+                <div className="hidden shrink-0 text-right sm:block">
+                  <p className="text-2xl font-semibold leading-none">{service.rating.toFixed(1)}</p>
+                  <div className="mt-1 flex justify-end gap-0.5 text-amber-300">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <Star key={star} size={9} className={star <= Math.round(service.rating) ? 'fill-amber-300' : 'fill-white/20 text-white/20'} />
                     ))}
                   </div>
-                  <p className="mt-1 text-[9px] font-semibold text-white/70">{service.reviewsCount} sharh</p>
+                  <p className="mt-1 text-[9px] text-emerald-100/45">{service.reviewsCount} sharh</p>
                 </div>
               </div>
 
-              <div className="relative mt-5 grid grid-cols-3 gap-2">
+              <div className="relative mt-6 grid grid-cols-3 divide-x divide-white/10 border-y border-white/10">
                 {[
                   ['Bajarilgan', `${service.completedOrders}+ ish`],
                   ['Hudud', service.region],
                   ['Tajriba', `${service.experience} yil`],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-white/15 bg-white/10 p-2.5 text-center backdrop-blur">
-                    <p className="text-[9px] font-bold uppercase tracking-wide text-white/60">{label}</p>
-                    <p className="mt-0.5 truncate text-[11px] font-black">{value}</p>
+                  <div key={label} className="px-2 py-3 text-center first:pl-0 last:pr-0">
+                    <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-emerald-100/40">{label}</p>
+                    <p className="mt-1 truncate text-[11.5px] font-medium text-white">{value}</p>
                   </div>
                 ))}
               </div>
@@ -230,7 +229,7 @@ export default function ServiceDetail() {
                 )}
               </div>
 
-              <div className="mt-4 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-lime-50 p-4">
+              <div className="mt-4 rounded-[14px] border border-emerald-950/10 bg-cream/60 p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Band qilish kalkulyatori</p>
                 <div className="mt-3 flex items-center justify-between gap-3">
                   <div>

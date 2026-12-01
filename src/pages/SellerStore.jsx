@@ -35,6 +35,7 @@ import PageHero from '../components/PageHero'
 import StatCard from '../components/StatCard'
 import Modal from '../components/Modal'
 import EmptyState from '../components/EmptyState'
+import CategoryIcon from '../components/CategoryIcon'
 
 async function prepareProductImage(file) {
   const dataUrl = await new Promise((resolve, reject) => {
@@ -464,7 +465,10 @@ export default function SellerStore() {
                       </span>
                     </div>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-stone-400">
-                      <span>{category?.icon} {category?.short || product.category}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <CategoryIcon id={category?.id} size={11} />
+                        {category?.short || product.category}
+                      </span>
                       <span>{product.region}</span>
                       <span>{formatDate(product.createdAt)}</span>
                       <span>⭐ {product.rating || 0} ({product.reviewsCount || 0})</span>

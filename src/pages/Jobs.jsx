@@ -171,47 +171,54 @@ export default function Jobs() {
             >
               <Plus size={16} /> Ish e'loni joylash
             </button>
-            <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-emerald-100/70">
-              <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1">{visibleJobsCount} ta e'lon</span>
-              <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1">{totalApplicants} ta ariza</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-100/45">
+              <span>{visibleJobsCount} ta e'lon</span>
+              <span className="h-1 w-1 rounded-full bg-emerald-100/25" />
+              <span>{totalApplicants} ta ariza</span>
             </div>
           </>
         }
       />
 
       <section className="container-page py-8">
-        <div className="flex flex-wrap gap-2">
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
           <button
             type="button"
             onClick={() => setTab('all')}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-              tab === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-stone-600 hover:bg-emerald-50'
+            className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[12px] font-medium transition ${
+              tab === 'all'
+                ? 'border-emerald-950 bg-emerald-950 text-white'
+                : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
             }`}
           >
             <Briefcase size={14} /> Barcha ishlar
-            <span className={`rounded-full px-1.5 text-[9px] ${tab === 'all' ? 'bg-white/20' : 'bg-stone-100'}`}>{visibleJobsCount}</span>
+            <span className={`font-mono text-[9px] ${tab === 'all' ? 'text-emerald-100/55' : 'text-stone-400'}`}>{visibleJobsCount}</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('myjobs')}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-              tab === 'myjobs' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-stone-600 hover:bg-emerald-50'
+            className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[12px] font-medium transition ${
+              tab === 'myjobs'
+                ? 'border-emerald-950 bg-emerald-950 text-white'
+                : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
             }`}
           >
             <UserRound size={14} /> Mening e'lonlarim
-            <span className={`rounded-full px-1.5 text-[9px] ${tab === 'myjobs' ? 'bg-white/20' : 'bg-stone-100'}`}>
+            <span className={`font-mono text-[9px] ${tab === 'myjobs' ? 'text-emerald-100/55' : 'text-stone-400'}`}>
               {myJobs.length}
             </span>
           </button>
           <button
             type="button"
             onClick={() => setTab('mine')}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-              tab === 'mine' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-stone-600 hover:bg-emerald-50'
+            className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-[12px] font-medium transition ${
+              tab === 'mine'
+                ? 'border-emerald-950 bg-emerald-950 text-white'
+                : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
             }`}
           >
             <ClipboardList size={14} /> Mening arizalarim
-            <span className={`rounded-full px-1.5 text-[9px] ${tab === 'mine' ? 'bg-white/20' : 'bg-stone-100'}`}>
+            <span className={`font-mono text-[9px] ${tab === 'mine' ? 'text-emerald-100/55' : 'text-stone-400'}`}>
               {myApplications.length}
             </span>
           </button>

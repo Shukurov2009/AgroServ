@@ -7,6 +7,7 @@ import { formatNumber } from '../lib/format'
 import PageHero from '../components/PageHero'
 import ProductCard from '../components/ProductCard'
 import EmptyState from '../components/EmptyState'
+import CategoryIcon from '../components/CategoryIcon'
 
 const SORTS = {
   new: 'Yangi qo\'shilganlar',
@@ -89,31 +90,27 @@ export default function Market() {
         }
         breadcrumbs={[{ label: 'Bozor' }]}
         actions={
-          <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-emerald-100/70">
-            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1">
-              {products.length} ta mahsulot
-            </span>
-            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1">
-              {sellers} ta sotuvchi
-            </span>
-            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1">
-              {new Set(products.map((product) => product.region)).size} viloyat
-            </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-100/45">
+            <span>{products.length} ta mahsulot</span>
+            <span className="h-1 w-1 rounded-full bg-emerald-100/25" />
+            <span>{sellers} ta sotuvchi</span>
+            <span className="h-1 w-1 rounded-full bg-emerald-100/25" />
+            <span>{new Set(products.map((product) => product.region)).size} viloyat</span>
           </div>
         }
       />
 
       <section className="container-page py-8">
-        <div className="card p-4 sm:p-5">
+        <div className="border-b border-emerald-950/10 pb-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
               <button
                 type="button"
                 onClick={() => setCategory('all')}
-                className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                className={`shrink-0 rounded-lg border px-3 py-2 text-[12px] font-medium transition ${
                   category === 'all'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-stone-100 text-stone-600 hover:bg-emerald-50 hover:text-emerald-700'
+                    ? 'border-emerald-950 bg-emerald-950 text-white'
+                    : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
                 }`}
               >
                 Barchasi
@@ -125,15 +122,23 @@ export default function Market() {
                     key={item.id}
                     type="button"
                     onClick={() => setCategory(item.id)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-[12px] font-medium transition ${
                       category === item.id
-                        ? 'bg-emerald-600 text-white shadow-sm'
-                        : 'bg-stone-100 text-stone-600 hover:bg-emerald-50 hover:text-emerald-700'
+                        ? 'border-emerald-950 bg-emerald-950 text-white'
+                        : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
                     }`}
                   >
-                    <span>{item.icon}</span>
+                    <CategoryIcon
+                      id={item.id}
+                      size={14}
+                      className={category === item.id ? 'text-lime-300' : 'text-emerald-700'}
+                    />
                     {item.label}
-                    <span className={`rounded-full px-1.5 text-[9px] ${category === item.id ? 'bg-white/20' : 'bg-white'}`}>
+                    <span
+                      className={`font-mono text-[9px] ${
+                        category === item.id ? 'text-emerald-100/55' : 'text-stone-400'
+                      }`}
+                    >
                       {count}
                     </span>
                   </button>
@@ -167,18 +172,18 @@ export default function Market() {
             </form>
           </div>
 
-          <div className="mt-3 border-t border-stone-100 pt-3">
+          <div className="mt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-stone-400">
-                <SlidersHorizontal size={13} /> Filtr
+              <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-stone-400">
+                <SlidersHorizontal size={12} /> Filtr
               </span>
               <div className="flex items-center gap-3">
                 {(query || region !== 'all' || sort !== 'new' || maxPrice || category !== 'all') && (
-                  <button type="button" onClick={resetFilters} className="text-[10px] font-bold text-rose-500 hover:text-rose-700">
+                  <button type="button" onClick={resetFilters} className="text-[11px] font-medium text-stone-500 underline-offset-4 hover:text-emerald-950 hover:underline">
                     Filtrni tozalash
                   </button>
                 )}
-                <span className="text-[11px] font-semibold text-stone-400">
+                <span className="font-mono text-[10px] text-stone-400">
                   {formatNumber(filtered.length)} ta natija
                 </span>
               </div>

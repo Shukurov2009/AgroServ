@@ -220,7 +220,7 @@ export default function Pricing() {
               </div>
             ))}
           </div>
-          <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-2xl border border-emerald-900/10 bg-gradient-to-br from-emerald-50 to-lime-50 p-5 sm:flex-row">
+          <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-[14px] border border-emerald-950/10 bg-cream/60 p-5 sm:flex-row">
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm">
                 <Store size={20} />

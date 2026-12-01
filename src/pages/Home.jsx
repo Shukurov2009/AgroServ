@@ -2,18 +2,18 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
+  ArrowUpRight,
   BadgeCheck,
   Bot,
   CheckCircle2,
   ChevronRight,
   CircleDollarSign,
+  Lock,
   Package,
   Search,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Store,
-  TrendingUp,
   Truck,
 } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
@@ -23,6 +23,7 @@ import ProductCard from '../components/ProductCard'
 import ServiceCard from '../components/ServiceCard'
 import VideoCard from '../components/VideoCard'
 import SectionHeader from '../components/SectionHeader'
+import CategoryIcon from '../components/CategoryIcon'
 
 const QUICK_TAGS = ['Traktor', 'Olma', 'Karbamid', 'Agronom', 'Kombayn']
 
@@ -40,7 +41,7 @@ const STEPS = [
   {
     icon: CheckCircle2,
     title: 'Xavfsiz yakunlang',
-    text: "Hamyon, bank o'tkazmasi yoki naqd orqali to'lang, buyurtmani kuzatib boring va baho qoldiring.",
+    text: "Hamyon, bank o'tkazmasi yoki naqd orqali to'lang, buyurtmani kuzatib boring.",
   },
 ]
 
@@ -55,7 +56,7 @@ const PLATFORM_FEATURES = [
   { icon: Store, title: "Cheksiz e'lonlar", text: 'Mahsulot va xizmatlarni cheklovsiz joylang.' },
   { icon: CircleDollarSign, title: '5% komissiya', text: 'Savdo summasining 95% sotuvchiga qoladi.' },
   { icon: Bot, title: 'Bepul AI', text: 'Kuniga 50 ta agronomik savol.' },
-  { icon: Sparkles, title: 'Bepul hamyon', text: "To'lovlar va buyurtmalar bitta joyda." },
+  { icon: Package, title: 'Bepul hamyon', text: "To'lovlar va buyurtmalar bitta joyda." },
 ]
 
 export default function Home() {
@@ -111,187 +112,244 @@ export default function Home() {
     <div>
       {/* HERO */}
       <section className="hero-cream relative overflow-hidden">
-        <div className="absolute -left-24 top-24 h-72 w-72 rounded-full bg-emerald-600/10 blur-3xl" />
-        <div className="absolute -right-16 top-0 h-96 w-96 rounded-full bg-lime-400/30 blur-3xl" />
-        <div className="pattern-dots absolute inset-x-0 top-0 h-64 opacity-[0.35]" />
+        <div className="container-page pt-12 sm:pt-16 lg:pt-20">
+          <div className="mx-auto max-w-3xl text-center">
+            <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-800">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              O'zbekistonning raqamli agro ekotizimi
+            </span>
 
-        <div className="container-page relative pb-8 pt-10 sm:pt-14 lg:pb-12 lg:pt-20">
-          <div className="grid gap-12 lg:grid-cols-[1.04fr_0.96fr] lg:items-center">
-            <div className="max-w-2xl">
-              <span className="eyebrow-chip">
-                <Sparkles size={13} className="text-emerald-700" />
-                O'zbekistonning raqamli agro ekotizimi
-              </span>
+            <h1 className="mt-5 text-balance text-[clamp(2.5rem,6vw,4.6rem)] font-semibold leading-[0.98] tracking-[-0.05em] text-emerald-950">
+              Fermer uchun hamma narsa. <span className="marker-lime">Bir joyda.</span>
+            </h1>
+            <p className="mx-auto mt-5 max-w-[37rem] text-[14px] leading-relaxed text-stone-600 sm:text-[15.5px]">
+              Agro texnika, yangi meva-sabzavot, o'g'itlar, tajribali ustalar va agronomlar.
+              Sotib oling, soting, xizmat yollang va AI maslahat oling.
+            </p>
 
-              <h1 className="mt-5 text-[clamp(2.55rem,6vw,4.5rem)] font-extrabold leading-[0.99] tracking-[-0.055em] text-emerald-950">
-                Fermer uchun hamma narsa —{' '}
-                <span className="marker-lime">bir joyda.</span>
-              </h1>
-              <p className="mt-5 max-w-xl text-sm font-medium leading-relaxed text-stone-600 sm:text-base">
-                Agro texnika, yangi meva-sabzavot, o'g'itlar, tajribali ustalar va agronomlar.
-                Sotib oling, soting, xizmat yollang va AI maslahat oling.
-              </p>
-
-              <form
-                onSubmit={handleSearch}
-                className="mt-7 flex max-w-xl items-center gap-1.5 rounded-full border border-white/90 bg-white/75 p-1.5 shadow-[0_24px_50px_-34px_rgba(8,31,19,0.55)] backdrop-blur-xl"
+            <form
+              onSubmit={handleSearch}
+              className="mx-auto mt-8 flex max-w-[620px] items-center gap-1.5 rounded-[14px] border border-emerald-950/15 bg-[#fffdf8] p-1.5 shadow-[0_12px_30px_-26px_rgba(11,31,21,0.5)]"
+            >
+              <Search size={18} className="ml-2.5 shrink-0 text-stone-400" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Traktor, olma, karbamid yoki agronom..."
+                className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-[13px] text-emerald-950 outline-none placeholder:text-stone-400"
+              />
+              <button
+                type="submit"
+                className="btn btn-primary h-10 w-10 shrink-0 rounded-[10px] px-0 sm:h-auto sm:w-auto sm:px-5 sm:py-2.5"
+                aria-label="Qidirish"
               >
-                <Search size={18} className="ml-3 shrink-0 text-emerald-800/50" />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Traktor, olma, karbamid yoki agronom qidiring..."
-                  className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-sm font-medium text-emerald-950 outline-none placeholder:text-stone-400"
-                />
-                <button type="submit" className="btn btn-primary shrink-0 px-4 py-2.5 text-xs sm:px-5 sm:text-sm">
-                  Qidirish <ArrowRight size={15} />
-                </button>
-              </form>
+                <span className="hidden sm:inline">Qidirish</span>
+                <ArrowRight size={16} className="sm:hidden" />
+                <ArrowRight size={14} className="hidden sm:inline" />
+              </button>
+            </form>
 
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-stone-400">Mashhur:</span>
-                {QUICK_TAGS.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => navigate(`/bozor?q=${encodeURIComponent(tag)}`)}
-                    className="rounded-full border border-emerald-950/10 bg-white/60 px-2.5 py-1 text-[10px] font-bold text-emerald-900/70 backdrop-blur transition hover:border-lime-500/60 hover:bg-white hover:text-emerald-950"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mt-7 flex flex-wrap gap-2.5">
-                <Link to="/bozor" className="btn btn-dark btn-lg">
-                  Bozorni ko'rish <ArrowRight size={17} />
-                </Link>
-                <Link to="/haqida" className="btn btn-secondary btn-lg">
-                  Platforma haqida
-                </Link>
-              </div>
-
-              <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-bold text-emerald-900/60">
-                <span className="flex items-center gap-1.5">
-                  <ShieldCheck size={14} className="text-emerald-700" /> Xavfsiz to'lov
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <BadgeCheck size={14} className="text-emerald-700" /> Tekshirilgan sotuvchilar
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Bot size={14} className="text-emerald-700" /> AI agronom
-                </span>
-                <Link
-                  to="/ilova"
-                  className="flex items-center gap-1.5 text-emerald-800 underline decoration-lime-500 decoration-2 underline-offset-4 transition hover:text-emerald-950"
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-stone-500">
+              <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-stone-400">Mashhur</span>
+              {QUICK_TAGS.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => navigate(`/bozor?q=${encodeURIComponent(tag)}`)}
+                  className="underline-offset-4 transition hover:text-emerald-950 hover:underline"
                 >
-                  <Smartphone size={14} /> Telefonga o'rnatish
-                </Link>
-              </div>
+                  {tag}
+                </button>
+              ))}
             </div>
 
-            {/* HERO VISUAL */}
-            <div className="relative mx-auto hidden w-full max-w-[470px] lg:block">
-              <div className="absolute -inset-7 rounded-[3rem] bg-lime-300/25 blur-3xl" />
-              <div className="relative overflow-hidden rounded-[2.4rem] border border-white/15 bg-emerald-950 p-2 shadow-[0_46px_100px_-44px_rgba(8,31,19,0.9)]">
-                <div className="rounded-[2rem] bg-gradient-to-br from-emerald-900 via-emerald-950 to-emerald-950 p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.16em] text-lime-300">
-                      <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-lime-400" /> AgroServ live
-                    </span>
-                    <div className="flex gap-1">
-                      <span className="h-1.5 w-1.5 rounded-full bg-white/20" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-white/20" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-lime-400/70" />
-                    </div>
-                  </div>
+            <div className="mt-7 flex flex-wrap justify-center gap-2.5">
+              <Link to="/bozor" className="btn btn-dark btn-lg">
+                Bozorni ko'rish <ArrowRight size={16} />
+              </Link>
+              <Link to="/ilova" className="btn btn-secondary btn-lg">
+                <Smartphone size={16} /> Ilovani olish
+              </Link>
+            </div>
 
-                  <div className="mt-5">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100/45">Platforma savdosi</p>
-                    <div className="mt-1.5 flex flex-wrap items-end justify-between gap-2">
-                      <p className="text-[1.65rem] font-extrabold leading-none text-white">
-                        {formatNumber(totalRevenue)} <span className="text-sm font-bold text-emerald-100/50">so'm</span>
-                      </p>
-                      <span className="flex items-center gap-1 rounded-full bg-lime-400/15 px-2 py-1 text-[10px] font-bold text-lime-300">
-                        <TrendingUp size={11} /> {formatNumber(orders.length)} buyurtma
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex h-24 items-end gap-2 rounded-2xl border border-white/5 bg-white/[0.03] px-3 pb-2 pt-3">
-                    {weeklyBars.map((value, index) => (
-                      <div key={index} className="flex h-full flex-1 items-end">
-                        <div
-                          className="w-full rounded-t-md bg-gradient-to-t from-emerald-500/50 via-lime-400/80 to-lime-300"
-                          style={{ height: `${Math.max(5, Math.round((value / maxBar) * 100))}%` }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-2 flex justify-between px-1 text-[8px] font-bold text-emerald-100/35">
-                    {['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((day) => (
-                      <span key={day}>{day}</span>
-                    ))}
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3 backdrop-blur">
-                      <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-emerald-100/40">Buyurtmalar</p>
-                      <p className="mt-1 text-lg font-extrabold text-white">{formatNumber(orders.length)}</p>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3 backdrop-blur">
-                      <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-emerald-100/40">Foydalanuvchilar</p>
-                      <p className="mt-1 text-lg font-extrabold text-white">{formatNumber(users.length)}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="absolute -bottom-10 -left-6 w-48 -rotate-3 animate-float rounded-2xl border border-white/80 bg-[#fffdf6] p-3 shadow-[0_24px_50px_-24px_rgba(8,31,19,0.5)]">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-lg">🍎</span>
-                  <div>
-                    <p className="text-[9px] font-bold uppercase tracking-wide text-stone-400">Yangi buyurtma</p>
-                    <p className="text-xs font-extrabold text-emerald-950">Olma Fuji · 100 kg</p>
-                  </div>
-                </div>
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-emerald-700">800 000 so'm</span>
-                  <span className="rounded-full bg-lime-200 px-1.5 py-0.5 text-[8px] font-black text-emerald-900">To'landi</span>
-                </div>
-              </div>
-
-              <div className="absolute -right-6 -top-8 w-52 animate-float-slow rounded-2xl border border-white/80 bg-[#fffdf6] p-3 shadow-[0_24px_50px_-24px_rgba(8,31,19,0.5)]">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-950 text-lime-300">
-                    <Bot size={15} />
-                  </span>
-                  <div>
-                    <p className="text-[9px] font-bold uppercase tracking-wide text-stone-400">AI maslahatchi</p>
-                    <p className="text-[11px] font-extrabold text-emerald-950">Pomidor kasalligi aniqlandi</p>
-                  </div>
-                </div>
-                <p className="mt-2 text-[10px] leading-relaxed text-stone-500">
-                  Davolash rejasi tayyor. Fungitsid va namlik bo'yicha tavsiya.
-                </p>
-              </div>
-
-              <div className="absolute -bottom-4 right-6 flex items-center gap-2 rounded-full border border-lime-600/20 bg-lime-400 px-3.5 py-2 text-emerald-950 shadow-lg">
-                <BadgeCheck size={15} />
-                <span className="text-[10px] font-black">Tekshirilgan sotuvchilar</span>
-              </div>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-stone-500">
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck size={13} className="text-emerald-700" /> Xavfsiz to'lov
+              </span>
+              <span className="flex items-center gap-1.5">
+                <BadgeCheck size={13} className="text-emerald-700" /> Tekshirilgan sotuvchilar
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Bot size={13} className="text-emerald-700" /> AI agronom
+              </span>
             </div>
           </div>
 
-          {/* STAT STRIP */}
-          <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-[1.75rem] border border-white/80 bg-emerald-950/10 shadow-[0_24px_60px_-46px_rgba(8,31,19,0.6)] backdrop-blur-xl sm:grid-cols-4 lg:mt-14">
-            {heroStats.map(([value, label], index) => (
-              <div key={label} className="bg-[#f8f5ea]/85 px-4 py-4 sm:px-6 sm:py-5">
-                <div className="flex items-center gap-2">
-                  <span className={`h-1.5 w-1.5 rounded-full ${index === 0 ? 'bg-lime-500' : 'bg-emerald-700/40'}`} />
-                  <p className="text-[9px] font-black uppercase tracking-[0.16em] text-stone-400">{label}</p>
+          {/* PLATFORM PREVIEW */}
+          <div className="relative mx-auto mt-11 max-w-[1060px] sm:mt-14">
+            <div className="overflow-hidden rounded-[16px] border border-emerald-950/[0.14] bg-[#fffdf8] shadow-[0_40px_90px_-52px_rgba(11,31,21,0.5)]">
+              <div className="flex h-9 items-center gap-2 border-b border-emerald-950/[0.07] bg-cream-deep/45 px-3.5">
+                <span className="flex gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-950/15" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-950/15" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-950/15" />
+                </span>
+                <span className="mx-auto flex items-center gap-1.5 rounded-md border border-emerald-950/10 bg-white px-3 py-[3px] font-mono text-[9px] text-stone-500">
+                  <Lock size={8} /> agroserv.uz
+                </span>
+                <span className="w-10" />
+              </div>
+
+              <div className="grid lg:grid-cols-[178px_1fr] xl:grid-cols-[178px_1fr_228px]">
+                <aside className="hidden border-r border-emerald-950/[0.07] p-3.5 lg:block">
+                  <div className="flex items-center gap-2 px-1.5">
+                    <img src="/logo.svg" alt="" className="h-6 w-6 rounded-[7px]" />
+                    <span className="text-[12px] font-semibold tracking-[-0.02em] text-emerald-950">AgroServ</span>
+                  </div>
+                  <nav className="mt-4 space-y-0.5">
+                    {[
+                      { label: 'Bozor', icon: Store, active: true },
+                      { label: 'Xizmatlar', icon: CircleDollarSign },
+                      { label: 'Ish o\'rinlari', icon: BadgeCheck },
+                      { label: 'Videolar', icon: CheckCircle2 },
+                      { label: 'AI agronom', icon: Bot },
+                    ].map(({ label, icon: Icon, active }) => (
+                      <div
+                        key={label}
+                        className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[10.5px] ${
+                          active ? 'bg-emerald-950 text-white' : 'text-stone-500'
+                        }`}
+                      >
+                        <Icon size={12} className={active ? 'text-lime-300' : 'text-stone-400'} />
+                        {label}
+                      </div>
+                    ))}
+                  </nav>
+                  <div className="mt-5 rounded-lg border border-emerald-950/[0.08] p-2.5">
+                    <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">Bugun</p>
+                    <p className="mt-1 text-[10px] leading-snug text-stone-600">
+                      {settings.workingHours || '09:00–19:00'} gacha qo'llab-quvvatlash
+                    </p>
+                  </div>
+                </aside>
+
+                <div className="min-w-0 p-4 sm:p-5">
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <p className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-stone-400">
+                        Bugungi bozor
+                      </p>
+                      <p className="mt-1 text-[15px] font-semibold tracking-[-0.02em] text-emerald-950">
+                        Yangi takliflar
+                      </p>
+                    </div>
+                    <span className="hidden items-center gap-1 text-[10px] font-medium text-emerald-800 sm:flex">
+                      Barchasi <ArrowRight size={11} />
+                    </span>
+                  </div>
+
+                  <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {(featured.length ? featured : Array.from({ length: 4 }, () => null)).map((product, index) => (
+                      <div
+                        key={product?.id || index}
+                        className="rounded-lg border border-emerald-950/[0.08] bg-white p-1.5"
+                      >
+                        <div className="flex h-14 items-center justify-center rounded-md bg-cream-deep/55 text-[26px] sm:h-16">
+                          {product?.emoji || '🌱'}
+                        </div>
+                        <p className="mt-1.5 line-clamp-1 text-[9.5px] font-medium text-emerald-950">
+                          {product?.title || 'Yangi e\'lon'}
+                        </p>
+                        <p className="mt-0.5 truncate text-[9px] text-stone-400">
+                          {product ? `${formatNumber(product.price)} so'm` : 'Tez orada'}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-lg border border-emerald-950/[0.08] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">
+                          Haftalik savdo
+                        </p>
+                        <span className="text-[8.5px] text-emerald-700">+{formatNumber(orders.length)}</span>
+                      </div>
+                      <div className="mt-2.5 flex h-12 items-end gap-1">
+                        {weeklyBars.map((value, index) => (
+                          <div key={index} className="flex h-full flex-1 items-end">
+                            <div
+                              className={`w-full rounded-[2px] ${index === 6 ? 'bg-emerald-800' : 'bg-emerald-950/20'}`}
+                              style={{ height: `${Math.max(8, Math.round((value / maxBar) * 100))}%` }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-1 flex justify-between font-mono text-[7px] text-stone-400">
+                        {['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'].map((day) => (
+                          <span key={day}>{day}</span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-emerald-950/[0.08] p-2.5">
+                      <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">AI agronom</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-emerald-950 text-lime-300">
+                          <Bot size={13} />
+                        </span>
+                        <p className="text-[9.5px] leading-snug text-stone-600">
+                          Pomidor bargidagi dog'lar sababini aniqlang
+                        </p>
+                      </div>
+                      <div className="mt-2 rounded-md bg-cream px-2 py-1.5 text-[8.5px] leading-snug text-stone-500">
+                        Bargning pastki qismida namlik ko'p...
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <p className="mt-1.5 text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-[1.7rem]">{value}</p>
+
+                <aside className="hidden border-l border-emerald-950/[0.07] p-3.5 xl:block">
+                  <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">Platforma</p>
+                  <div className="mt-3 space-y-3">
+                    {heroStats.slice(0, 3).map(([value, label]) => (
+                      <div key={label} className="flex items-baseline justify-between gap-2">
+                        <span className="text-[10px] text-stone-500">{label}</span>
+                        <span className="text-[14px] font-semibold tracking-[-0.02em] text-emerald-950">{value}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 border-t border-emerald-950/[0.07] pt-3">
+                    <p className="font-mono text-[8px] uppercase tracking-[0.12em] text-stone-400">Savdo hajmi</p>
+                    <p className="mt-1.5 text-[17px] font-semibold leading-none tracking-[-0.03em] text-emerald-950">
+                      {formatNumber(totalRevenue)}
+                    </p>
+                    <p className="mt-1 text-[9px] text-stone-400">
+                      so'm · {formatNumber(orders.length)} buyurtma
+                    </p>
+                  </div>
+                  <div className="mt-4 rounded-lg bg-lime-300 p-2.5 text-emerald-950">
+                    <p className="text-[10px] font-semibold leading-tight">5% komissiya</p>
+                    <p className="mt-1 text-[8.5px] leading-snug text-emerald-950/70">
+                      Obuna yo'q. Faqat savdodan.
+                    </p>
+                  </div>
+                </aside>
+              </div>
+            </div>
+            <p className="mt-3 text-center font-mono text-[8.5px] uppercase tracking-[0.14em] text-stone-400">
+              Platformaning haqiqiy ko'rinishi · jonli ma'lumotlar
+            </p>
+          </div>
+
+          {/* STAT STRIP */}
+          <div className="mt-9 grid grid-cols-2 gap-px border-y border-emerald-950/10 bg-emerald-950/10 sm:grid-cols-4">
+            {heroStats.map(([value, label]) => (
+              <div key={label} className="bg-cream px-3 py-4 sm:px-5 sm:py-5">
+                <p className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-stone-400">{label}</p>
+                <p className="mt-1.5 text-[23px] font-semibold leading-none tracking-[-0.035em] text-emerald-950">
+                  {value}
+                </p>
               </div>
             ))}
           </div>
@@ -303,13 +361,13 @@ export default function Home() {
         <div className="container-page">
           <SectionHeader
             eyebrow="Bo'limlar"
-            title="O'zingizga kerakli bo'limni tanlang"
+            title="Kerakli yo'nalishni tanlang"
             description="Bozor, xizmatlar, ish o'rinlari va bilimlar — fermer uchun zarur bo'lgan barcha yo'nalishlar."
             action="Barcha bo'limlar"
             actionTo="/bozor"
           />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {CATEGORIES.map((category) => {
+          <div className="grid border-t border-emerald-950/10 md:grid-cols-2">
+            {CATEGORIES.map((category, index) => {
               const to =
                 category.id === 'xizmat' || category.id === 'agronom'
                   ? '/xizmatlar'
@@ -318,30 +376,44 @@ export default function Home() {
                     : `/bozor?tur=${category.id}`
               const count =
                 category.id === 'xizmat' || category.id === 'agronom'
-                  ? services.filter((service) => (category.id === 'xizmat' ? service.type === 'worker' : service.type === 'agronomist')).length
+                  ? services.filter((service) =>
+                      category.id === 'xizmat' ? service.type === 'worker' : service.type === 'agronomist',
+                    ).length
                   : category.id === 'ish'
                     ? null
                     : products.filter((product) => product.category === category.id).length
+
               return (
-                <Link key={category.id} to={to} className="card hover-lift group relative overflow-hidden p-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-[9px] font-bold ${category.soft}`}>
-                        {category.short}
+                <Link
+                  key={category.id}
+                  to={to}
+                  className={`group flex items-center gap-3.5 border-b border-emerald-950/10 py-4 transition hover:bg-[#fffdf8] sm:gap-4 sm:py-5 ${
+                    index % 2 === 0 ? 'md:border-r md:pr-5' : 'md:pl-5'
+                  }`}
+                >
+                  <span className="w-5 shrink-0 font-mono text-[9px] text-stone-400">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-cream-deep/70 text-emerald-900">
+                    <CategoryIcon id={category.id} size={19} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-[14px] font-medium tracking-[-0.01em] text-emerald-950">
+                        {category.label}
                       </span>
-                      <h3 className="mt-3 text-base font-extrabold text-emerald-950">{category.label}</h3>
-                      <p className="mt-1 max-w-xs text-xs leading-relaxed text-stone-500">{category.description}</p>
-                    </div>
-                    <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${category.gradient} text-3xl shadow-[0_18px_30px_-18px_rgba(8,31,19,0.5)]`}>
-                      {category.icon}
+                      {count !== null && (
+                        <span className="font-mono text-[8.5px] text-stone-400">{count} ta</span>
+                      )}
                     </span>
-                  </div>
-                  <div className="mt-5 flex items-center justify-between border-t border-emerald-950/[0.06] pt-3 text-[11px] font-bold text-stone-400">
-                    <span>{count !== null ? `${count} ta taklif` : 'Yangi imkoniyatlar'}</span>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full border border-emerald-950/10 bg-white/70 text-emerald-800 transition group-hover:border-emerald-950 group-hover:bg-emerald-950 group-hover:text-lime-300">
-                      <ChevronRight size={14} />
+                    <span className="mt-0.5 block truncate text-[11px] text-stone-500">
+                      {category.description}
                     </span>
-                  </div>
+                  </span>
+                  <ChevronRight
+                    size={15}
+                    className="shrink-0 text-stone-300 transition group-hover:translate-x-0.5 group-hover:text-emerald-800"
+                  />
                 </Link>
               )
             })}
@@ -370,68 +442,74 @@ export default function Home() {
       {/* WHY US */}
       <section className="section-pad">
         <div className="container-page">
-          <div className="mb-8 flex flex-col gap-3 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
+          <div className="grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-12">
             <div>
               <span className="eyebrow-chip mb-3">
-                <ShieldCheck size={13} /> Nega AgroServ?
+                <ShieldCheck size={12} /> Nega AgroServ?
               </span>
-              <h2 className="max-w-xl text-[clamp(1.65rem,3vw,2.5rem)] font-extrabold leading-[1.08] tracking-[-0.04em] text-emerald-950">
+              <h2 className="text-balance text-[clamp(1.7rem,3vw,2.5rem)] font-semibold leading-[1.06] tracking-[-0.04em] text-emerald-950">
                 Har bir bitim orqasida ishonch turadi
               </h2>
+              <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-stone-600">
+                Tekshirilgan profillar, shaffof narxlar va xavfsiz to'lov — fermer uchun
+                kerakli minimal kafolatlar.
+              </p>
+              <Link
+                to="/haqida"
+                className="mt-5 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-emerald-800 transition hover:text-emerald-950"
+              >
+                Platforma haqida <ArrowUpRight size={13} />
+              </Link>
             </div>
-            <p className="max-w-sm text-sm leading-relaxed text-stone-500">
-              Tekshirilgan profillar, shaffof narxlar va xavfsiz to'lov — fermer uchun
-              kerakli minimal kafolatlar.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {TRUST.map((item) => {
-              const Icon = item.icon
-              return (
-                <div key={item.title} className="card-dark hover-lift p-5">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-lime-400 text-emerald-950 shadow-[0_14px_28px_-14px_rgba(196,239,69,0.9)]">
-                    <Icon size={21} />
-                  </span>
-                  <h3 className="mt-4 text-base font-extrabold text-white">{item.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/65">{item.text}</p>
-                  <div className="mt-4 h-px bg-white/10" />
-                  <p className="mt-3 text-[9px] font-black uppercase tracking-[0.16em] text-lime-300/70">
-                    AgroServ kafolati
-                  </p>
-                </div>
-              )
-            })}
+
+            <div className="grid gap-px overflow-hidden rounded-[16px] border border-emerald-950/10 bg-emerald-950/10 sm:grid-cols-2">
+              {TRUST.map((item) => {
+                const Icon = item.icon
+                return (
+                  <div key={item.title} className="bg-[#fffdf8] p-5">
+                    <Icon size={18} strokeWidth={1.8} className="text-emerald-700" />
+                    <h3 className="mt-3 text-[13px] font-semibold tracking-[-0.01em] text-emerald-950">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-stone-500">{item.text}</p>
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </div>
       </section>
 
       {/* HOW IT WORKS */}
-      <section id="qanday-ishlaydi" className="relative overflow-hidden rounded-[2rem] bg-emerald-950 text-white sm:mx-3 sm:rounded-[2.75rem] lg:mx-4">
-        <div className="pattern-grid absolute inset-0 opacity-50" />
-        <div className="absolute -left-20 top-0 h-72 w-72 rounded-full bg-lime-400/10 blur-3xl" />
-        <div className="absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl" />
-        <div className="container-page section-pad relative">
-          <SectionHeader
-            light
-            center
-            eyebrow="Qanday ishlaydi"
-            title="Uch qadamda foydalanishni boshlang"
-            description="Ro'yxatdan o'tishdan to buyurtmani yakunlashgacha — hammasi sodda va tushunarli."
-          />
-          <div className="relative grid gap-3 md:grid-cols-3">
-            <div className="absolute left-[16%] right-[16%] top-12 hidden h-px bg-gradient-to-r from-transparent via-lime-300/30 to-transparent md:block" />
+      <section id="qanday-ishlaydi" className="bg-emerald-950 text-white">
+        <div className="container-page section-pad">
+          <div className="max-w-2xl">
+            <span className="eyebrow-chip eyebrow-chip-dark mb-3">Qanday ishlaydi</span>
+            <h2 className="text-balance text-[clamp(1.7rem,3vw,2.6rem)] font-semibold leading-[1.06] tracking-[-0.04em] text-white">
+              Uch qadamda foydalanishni boshlang
+            </h2>
+            <p className="mt-3 max-w-xl text-[13px] leading-relaxed text-emerald-100/55">
+              Ro'yxatdan o'tishdan to buyurtmani yakunlashgacha — hammasi sodda va tushunarli.
+            </p>
+          </div>
+
+          <div className="mt-10 grid divide-y divide-white/10 border-y border-white/10 md:grid-cols-3 md:divide-x md:divide-y-0">
             {STEPS.map((step, index) => {
               const Icon = step.icon
               return (
-                <div key={step.title} className="relative rounded-[1.5rem] border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+                <div key={step.title} className="py-6 md:px-7 md:py-8 md:first:pl-0 md:last:pr-0">
                   <div className="flex items-center justify-between">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-lime-400 text-emerald-950">
-                      <Icon size={22} />
+                    <span className="font-mono text-[10px] tracking-[0.14em] text-lime-300">
+                      0{index + 1}
                     </span>
-                    <span className="text-3xl font-extrabold text-white/10">0{index + 1}</span>
+                    <Icon size={17} strokeWidth={1.7} className="text-emerald-100/35" />
                   </div>
-                  <h3 className="mt-4 text-base font-extrabold text-white">{step.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-emerald-100/60">{step.text}</p>
+                  <h3 className="mt-5 text-[16px] font-semibold tracking-[-0.02em] text-white">
+                    {step.title}
+                  </h3>
+                  <p className="mt-1.5 max-w-xs text-[12px] leading-relaxed text-emerald-100/55">
+                    {step.text}
+                  </p>
                 </div>
               )
             })}
@@ -460,47 +538,43 @@ export default function Home() {
       {/* FREE PLATFORM */}
       <section className="section-alt">
         <div className="container-page section-pad">
-          <div className="card-dark p-6 sm:p-8 lg:p-10">
-            <div className="pattern-grid absolute inset-0 opacity-20" />
-            <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-lime-400/15 blur-3xl" />
-            <div className="relative grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+          <div className="rounded-[18px] border border-emerald-950/10 bg-[#fffdf8] p-6 sm:p-9">
+            <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr] lg:items-center">
               <div>
-                <span className="eyebrow-chip eyebrow-chip-dark">
-                  <Sparkles size={13} /> Bepul platforma
-                </span>
-                <h2 className="mt-4 text-[clamp(1.7rem,3vw,2.5rem)] font-extrabold leading-[1.06] tracking-[-0.04em] text-white">
-                  AgroServ — obunasiz platforma
+                <span className="eyebrow-chip mb-3">Bepul platforma</span>
+                <h2 className="text-balance text-[clamp(1.6rem,2.8vw,2.3rem)] font-semibold leading-[1.06] tracking-[-0.04em] text-emerald-950">
+                  Obunasiz platforma. Faqat 5% komissiya.
                 </h2>
-                <p className="mt-3 max-w-md text-sm leading-relaxed text-emerald-100/65">
+                <p className="mt-3 max-w-md text-[13px] leading-relaxed text-stone-600">
                   Oylik va yillik obunalar yo'q. E'lon joylash bepul, har bir savdodan 5% komissiya.
                 </p>
                 <div className="mt-6 flex flex-wrap gap-2.5">
                   <Link to="/register" className="btn btn-primary">
-                    Bepul boshlash <ArrowRight size={16} />
+                    Bepul boshlash <ArrowRight size={15} />
                   </Link>
-                  <Link to="/narxlar" className="btn border-white/15 bg-white/5 text-white hover:bg-white/10">
+                  <Link to="/narxlar" className="btn btn-secondary">
                     Tariflarni ko'rish
                   </Link>
                 </div>
-                <div className="mt-6 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3.5 py-3 text-[11px] text-emerald-100/60">
-                  <Package size={15} className="shrink-0 text-lime-300" />
-                  Faqat ixtiyoriy xizmat — top mahsulot: 30 kun bozor boshida ko'rsatish.
-                </div>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+
+              <div className="grid gap-px overflow-hidden rounded-[14px] border border-emerald-950/10 bg-emerald-950/10 sm:grid-cols-2">
                 {PLATFORM_FEATURES.map((item) => {
                   const Icon = item.icon
                   return (
-                    <div key={item.title} className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-lime-400/15 text-lime-300">
-                        <Icon size={18} />
-                      </span>
-                      <h3 className="mt-3 text-sm font-extrabold text-white">{item.title}</h3>
-                      <p className="mt-1 text-[11px] leading-relaxed text-emerald-100/55">{item.text}</p>
+                    <div key={item.title} className="bg-[#fffdf8] p-4">
+                      <Icon size={16} strokeWidth={1.8} className="text-emerald-700" />
+                      <h3 className="mt-2.5 text-[12.5px] font-semibold text-emerald-950">{item.title}</h3>
+                      <p className="mt-1 text-[11px] leading-relaxed text-stone-500">{item.text}</p>
                     </div>
                   )
                 })}
               </div>
+            </div>
+
+            <div className="mt-6 flex items-start gap-2 border-t border-emerald-950/10 pt-4 text-[11px] leading-relaxed text-stone-500">
+              <Package size={14} className="mt-0.5 shrink-0 text-emerald-700" />
+              Faqat ixtiyoriy xizmat — top mahsulot: 30 kun bozor boshida ko'rsatish.
             </div>
           </div>
         </div>
@@ -527,35 +601,42 @@ export default function Home() {
       {/* STATS + TESTIMONIALS */}
       <section className="section-alt">
         <div className="container-page section-pad">
-          <div className="grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-8">
             <div className="card-dark p-6 sm:p-8">
-              <div className="pattern-grid absolute inset-0 opacity-20" />
-              <div className="relative">
-                <span className="eyebrow-chip eyebrow-chip-dark">Ishonch</span>
-                <h2 className="mt-4 text-[clamp(1.6rem,2.6vw,2.2rem)] font-extrabold leading-[1.08] tracking-[-0.04em] text-white">
-                  Har bir raqam — real foydalanuvchi va real bitim
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-emerald-100/60">
-                  Platformadagi barcha statistika serverdagi haqiqiy ma'lumotlardan olinadi.
-                  Yangi foydalanuvchi qo'shilmaguncha raqamlar o'zgarmaydi.
-                </p>
-                <div className="mt-6 grid grid-cols-2 gap-2.5">
-                  {trustStats.map(([value, label]) => (
-                    <div key={label} className="rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur">
-                      <p className="text-lg font-extrabold text-lime-300">{value}</p>
-                      <p className="mt-0.5 text-[10px] font-semibold text-emerald-100/50">{label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <span className="eyebrow-chip eyebrow-chip-dark">Ishonch</span>
+              <h2 className="mt-3 text-balance text-[clamp(1.5rem,2.5vw,2.1rem)] font-semibold leading-[1.08] tracking-[-0.04em] text-white">
+                Har bir raqam — real foydalanuvchi va real bitim
+              </h2>
+              <p className="mt-3 max-w-md text-[12.5px] leading-relaxed text-emerald-100/55">
+                Platformadagi barcha statistika serverdagi haqiqiy ma'lumotlardan olinadi.
+                Yangi foydalanuvchi qo'shilmaguncha raqamlar o'zgarmaydi.
+              </p>
+              <dl className="mt-7 grid grid-cols-2 gap-px bg-white/10">
+                {trustStats.map(([value, label]) => (
+                  <div key={label} className="bg-[#0c2a1a] p-4">
+                    <dd className="text-[22px] font-semibold leading-none tracking-[-0.03em] text-lime-300">
+                      {value}
+                    </dd>
+                    <dt className="mt-1.5 font-mono text-[8.5px] uppercase tracking-[0.12em] text-emerald-100/45">
+                      {label}
+                    </dt>
+                  </div>
+                ))}
+              </dl>
             </div>
 
-            <div className="grid content-start gap-3">
+            <div>
+              <div className="flex items-center justify-between border-b border-emerald-950/10 pb-3">
+                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-stone-500">
+                  Foydalanuvchi fikrlari
+                </p>
+                <span className="text-[11px] text-stone-400">{reviews.length} ta</span>
+              </div>
+
               {reviews.length === 0 ? (
-                <div className="card p-6 text-center">
-                  <span className="icon-tile mx-auto h-12 w-12 text-2xl">💬</span>
-                  <p className="mt-3 text-sm font-extrabold text-emerald-950">Hozircha fikrlar yo'q</p>
-                  <p className="mt-1 text-xs leading-relaxed text-stone-500">
+                <div className="mt-4 rounded-[14px] border border-emerald-950/10 bg-[#fffdf8] p-6 text-center">
+                  <p className="text-[13px] font-medium text-emerald-950">Hozircha fikrlar yo'q</p>
+                  <p className="mx-auto mt-1 max-w-xs text-[11.5px] leading-relaxed text-stone-500">
                     Birinchi xaridni amalga oshirib, sotuvchi yoki xizmat haqida fikr qoldiring.
                   </p>
                   <Link to="/bozor" className="btn btn-primary btn-sm mt-4">
@@ -563,27 +644,38 @@ export default function Home() {
                   </Link>
                 </div>
               ) : (
-                reviews.slice(0, 3).map((review) => (
-                  <div key={review.id} className="card flex gap-4 p-4">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-lime-200 to-emerald-200 text-xl">
-                      {review.targetType === 'service' ? '🌿' : '🌾'}
-                    </span>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-extrabold text-emerald-950">{review.userName || 'Foydalanuvchi'}</p>
-                        <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] font-bold text-stone-500">
-                          {review.targetType === 'service' ? 'Xizmat' : 'Mahsulot'} fikri
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-xs leading-relaxed text-stone-500">“{review.comment}”</p>
-                      <div className="mt-2 flex gap-0.5 text-amber-400">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <span key={star} className={star <= review.stars ? 'text-xs' : 'text-xs text-stone-200'}>★</span>
-                        ))}
+                <div className="divide-y divide-emerald-950/10">
+                  {reviews.slice(0, 3).map((review) => (
+                    <div key={review.id} className="flex gap-3.5 py-4">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-emerald-50 text-base">
+                        {review.targetType === 'service' ? '🌿' : '🌾'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-[12.5px] font-semibold text-emerald-950">
+                            {review.userName || 'Foydalanuvchi'}
+                          </p>
+                          <span className="font-mono text-[8.5px] uppercase tracking-[0.1em] text-stone-400">
+                            {review.targetType === 'service' ? 'Xizmat' : 'Mahsulot'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-stone-500">
+                          “{review.comment}”
+                        </p>
+                        <div className="mt-1.5 flex gap-0.5 text-[11px]">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <span
+                              key={star}
+                              className={star <= review.stars ? 'text-amber-400' : 'text-stone-200'}
+                            >
+                              ★
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
           </div>
@@ -591,58 +683,69 @@ export default function Home() {
       </section>
 
       {/* MOBILE APP */}
-      <section className="container-page pt-4 sm:pt-6">
+      <section className="container-page pt-10 sm:pt-12">
         <Link
           to="/ilova"
-          className="group flex flex-col gap-4 rounded-[1.8rem] border border-emerald-950/10 bg-white/60 p-4 shadow-[0_24px_60px_-46px_rgba(8,31,19,0.7)] backdrop-blur transition hover:border-lime-500/40 hover:bg-white/85 sm:flex-row sm:items-center sm:p-5"
+          className="group flex flex-col gap-4 rounded-[18px] border border-emerald-950/10 bg-[#fffdf8] p-5 transition hover:border-emerald-950/20 sm:flex-row sm:items-center sm:p-6"
         >
           <img
             src="/logo.svg"
             alt=""
-            className="h-14 w-14 shrink-0 rounded-[18px] shadow-sm transition-transform duration-300 group-hover:scale-105"
+            className="h-12 w-12 shrink-0 rounded-[13px] transition-transform duration-300 group-hover:scale-[1.04]"
           />
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-lime-100 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-emerald-800">
-              <Smartphone size={11} /> Mobil ilova
-            </span>
-            <p className="mt-2 text-base font-black tracking-tight text-emerald-950 sm:text-lg">
+            <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-stone-400">Mobil ilova</p>
+            <p className="mt-1 text-[16px] font-semibold tracking-[-0.02em] text-emerald-950">
               AgroServ — telefoningizda
             </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-stone-500">
+            <p className="mt-0.5 text-[12px] leading-relaxed text-stone-500">
               APK yuklab oling yoki brauzerdan o'rnating. Bozor, xizmatlar va AI agronom har doim
               yoningizda.
             </p>
           </div>
-          <span className="btn btn-dark btn-sm shrink-0">
+          <span className="btn btn-primary btn-sm shrink-0">
             Ilovani olish <ArrowRight size={14} />
           </span>
         </Link>
       </section>
 
       {/* CTA */}
-      <section className="container-page py-12 sm:py-16">
-        <div className="relative overflow-hidden rounded-[2rem] bg-lime-300 p-7 shadow-[0_40px_80px_-50px_rgba(111,145,20,0.9)] sm:rounded-[2.5rem] sm:p-10 lg:p-12">
-          <div className="pattern-dots absolute inset-0 opacity-20" />
-          <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/40 blur-3xl" />
-          <div className="relative flex flex-col items-start justify-between gap-7 lg:flex-row lg:items-center">
+      <section className="container-page py-10 sm:py-14">
+        <div className="overflow-hidden rounded-[20px] bg-emerald-950 p-7 text-white sm:p-10 lg:p-12">
+          <div className="grid gap-8 lg:grid-cols-[1.25fr_0.75fr] lg:items-center">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-950/10 bg-emerald-950/5 px-3 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-emerald-950">
-                <Package size={13} /> Bepul boshlang
+              <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-lime-300">
+                Bepul boshlang
               </span>
-              <h2 className="mt-3 text-[clamp(1.8rem,3.4vw,2.8rem)] font-extrabold leading-[1.04] tracking-[-0.045em] text-emerald-950">
+              <h2 className="mt-3 text-balance text-[clamp(1.8rem,3.4vw,2.7rem)] font-semibold leading-[1.04] tracking-[-0.045em] text-white">
                 Bugun ro'yxatdan o'ting — birinchi savdongizni boshlang
               </h2>
-              <p className="mt-2.5 text-sm font-medium text-emerald-950/65">
+              <p className="mt-2.5 text-[13px] leading-relaxed text-emerald-100/60">
                 Fermer, sotuvchi, usta yoki agronom. Har bir rol uchun alohida imkoniyatlar.
               </p>
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <Link to={currentUser ? '/kabinet' : '/register'} className="btn btn-lime btn-lg">
+                  {currentUser ? "Kabinetga o'tish" : "Ro'yxatdan o'tish"} <ArrowRight size={16} />
+                </Link>
+                <Link
+                  to="/narxlar"
+                  className="btn btn-lg border-white/20 bg-transparent text-white hover:bg-white/10"
+                >
+                  Tariflarni ko'rish
+                </Link>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2.5">
-              <Link to={currentUser ? '/kabinet' : '/register'} className="btn btn-dark btn-lg">
-                {currentUser ? "Kabinetga o'tish" : "Ro'yxatdan o'tish"} <ArrowRight size={17} />
-              </Link>
-              <Link to="/narxlar" className="btn btn-secondary btn-lg">
-                Tariflarni ko'rish
-              </Link>
+
+            <div className="border-t border-white/10 pt-6 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
+              <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-emerald-100/45">
+                Savdo komissiyasi
+              </p>
+              <p className="mt-2 text-[64px] font-semibold leading-none tracking-[-0.055em] text-lime-300">
+                5%
+              </p>
+              <p className="mt-2 text-[12px] leading-relaxed text-emerald-100/60">
+                Obuna yo'q. Yashirin to'lovlar yo'q.
+              </p>
             </div>
           </div>
         </div>

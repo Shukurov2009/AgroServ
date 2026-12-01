@@ -118,7 +118,7 @@ export default function Videos() {
             >
               <Upload size={16} /> Video qo'shish
             </button>
-            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold text-emerald-100/70">
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-100/45">
               {videos.length} ta video
             </span>
           </>
@@ -126,18 +126,18 @@ export default function Videos() {
       />
 
       <section className="container-page py-8">
-        <div className="card p-4">
+        <div className="border-b border-emerald-950/10 pb-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
               {VIDEO_CATEGORIES.map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setCategory(item)}
-                  className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                  className={`shrink-0 rounded-lg border px-3 py-2 text-[12px] font-medium transition ${
                     category === item
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'bg-stone-100 text-stone-600 hover:bg-emerald-50 hover:text-emerald-700'
+                      ? 'border-emerald-950 bg-emerald-950 text-white'
+                      : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
                   }`}
                 >
                   {item}

@@ -7,20 +7,20 @@ export default function JobCard({ job, onApply, onToggle, onDelete, canManage = 
     <article className={`card hover-lift flex flex-col p-5 ${paused ? 'opacity-80' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 to-lime-100 text-emerald-700">
-            <Briefcase size={19} />
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-emerald-50 text-emerald-700">
+            <Briefcase size={19} strokeWidth={1.8} />
           </span>
           <div>
-            <h3 className="text-base font-black leading-snug text-emerald-950">{job.title}</h3>
-            <p className="mt-0.5 text-xs font-semibold text-stone-500">{job.company}</p>
+            <h3 className="text-base font-semibold leading-snug tracking-[-0.02em] text-emerald-950">{job.title}</h3>
+            <p className="mt-0.5 text-xs text-stone-500">{job.company}</p>
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className="rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
+          <span className="rounded-md border border-emerald-950/12 px-2 py-0.5 text-[9px] font-medium text-stone-500">
             {job.type}
           </span>
           {paused && (
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700">
+            <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-medium text-amber-700">
               Qaytarib olingan
             </span>
           )}
@@ -43,16 +43,16 @@ export default function JobCard({ job, onApply, onToggle, onDelete, canManage = 
 
       <div className="mt-3 flex flex-wrap gap-1.5">
         {(job.requirements || []).slice(0, 3).map((requirement) => (
-          <span key={requirement} className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] font-semibold text-stone-500">
+          <span key={requirement} className="rounded-md bg-cream px-2 py-0.5 text-[9px] font-medium text-stone-500">
             {requirement}
           </span>
         ))}
       </div>
 
-      <div className="mt-4 flex items-end justify-between gap-2 border-t border-stone-100 pt-3">
+      <div className="mt-4 flex items-end justify-between gap-2 border-t border-emerald-950/10 pt-3">
         <div>
-          <p className="text-[9px] font-bold uppercase tracking-wide text-stone-400">Maosh</p>
-          <p className="text-sm font-black text-emerald-700">{job.salary}</p>
+          <p className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-stone-400">Maosh</p>
+          <p className="mt-0.5 text-sm font-semibold text-emerald-950">{job.salary}</p>
         </div>
         {canManage ? (
           <div className="flex flex-wrap justify-end gap-1.5">

@@ -1,65 +1,67 @@
 import { Link } from 'react-router-dom'
-import { BadgeCheck, MapPin, Star } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, MapPin, Star } from 'lucide-react'
 import { formatNumber, initials } from '../lib/format'
 
 export default function ServiceCard({ service }) {
   const isWorker = service.type === 'worker'
   return (
     <article className="card hover-lift group overflow-hidden">
-      <div className="relative h-28 overflow-hidden bg-emerald-950 p-4">
-        <div className={`absolute inset-0 bg-gradient-to-br ${service.gradient} opacity-40`} />
-        <div className="pattern-grid absolute inset-0 opacity-30" />
-        <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-lime-400/20 blur-2xl" />
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/15 text-lg font-black text-white backdrop-blur">
-            {initials(service.name)}
-          </div>
-          <div className="min-w-0 text-white">
-            <div className="flex items-center gap-1">
-              <h3 className="truncate text-base font-extrabold">{service.name}</h3>
-              {service.verified && <BadgeCheck size={15} className="shrink-0 fill-lime-300/20 text-lime-300" />}
+      <div className="p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-emerald-950 text-[12px] font-semibold tracking-wide text-lime-300">
+              {initials(service.name)}
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <h3 className="truncate text-[14px] font-semibold tracking-[-0.015em] text-emerald-950">
+                  {service.name}
+                </h3>
+                {service.verified && <BadgeCheck size={14} className="shrink-0 text-emerald-600" />}
+              </div>
+              <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-stone-400">
+                {isWorker ? 'Texnika ustasi' : 'Agronom'} · {service.experience} yil
+              </p>
             </div>
-            <p className="text-xs text-emerald-100/75">
-              {service.age} yosh · {service.experience} yil tajriba
-            </p>
           </div>
+          <span className="shrink-0 text-[10px] text-stone-400">{service.age} yosh</span>
         </div>
-        <span className="absolute right-3 top-3 rounded-full border border-lime-300/30 bg-lime-300/15 px-2.5 py-1 text-[9px] font-black uppercase tracking-wide text-lime-200 backdrop-blur">
-          {isWorker ? 'Texnika ustasi' : 'Agronom'}
-        </span>
-      </div>
 
-      <div className="p-4">
-        <p className="text-sm font-extrabold text-emerald-950">
-          {isWorker ? service.serviceType : service.specialization}
-        </p>
-        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-stone-400">
-          <MapPin size={11} /> {service.region}
-          {isWorker && service.equipment && (
-            <>
-              <span className="mx-1 h-1 w-1 rounded-full bg-stone-300" />
-              {service.equipment}
-            </>
-          )}
-        </p>
-        <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-stone-500">
-          {service.description}
-        </p>
+        <div className="mt-4 border-t border-emerald-950/[0.07] pt-3">
+          <p className="text-[12.5px] font-medium text-emerald-950">
+            {isWorker ? service.serviceType : service.specialization}
+          </p>
+          <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-stone-400">
+            <MapPin size={10} /> {service.region}
+            {isWorker && service.equipment && (
+              <>
+                <span className="mx-1 h-1 w-1 rounded-full bg-stone-300" />
+                {service.equipment}
+              </>
+            )}
+          </p>
+          <p className="mt-2 line-clamp-2 min-h-[2.4rem] text-[11.5px] leading-relaxed text-stone-500">
+            {service.description}
+          </p>
+        </div>
 
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-emerald-950/[0.07] pt-3">
+        <div className="mt-3 flex items-end justify-between gap-2 border-t border-emerald-950/[0.07] pt-3">
           <div>
-            <div className="flex items-center gap-1 text-[11px] font-bold text-stone-500">
-              <Star size={12} className="fill-amber-400 text-amber-400" />
+            <div className="flex items-center gap-1 text-[10.5px] font-medium text-stone-500">
+              <Star size={11} className="fill-amber-400 text-amber-400" />
               {(service.rating || 0).toFixed(1)}
-              <span className="font-semibold text-stone-400">({service.reviewsCount || 0})</span>
+              <span className="text-stone-400">({service.reviewsCount || 0})</span>
             </div>
-            <p className="mt-1 text-sm font-black text-emerald-800">
+            <p className="mt-1 text-[14px] font-semibold tracking-[-0.02em] text-emerald-950">
               {formatNumber(service.price)}
-              <span className="text-[10px] font-semibold text-stone-400"> so'm/{service.unit}</span>
+              <span className="text-[10px] font-normal text-stone-400"> so'm/{service.unit}</span>
             </p>
           </div>
-          <Link to={`/xizmatlar/${service.id}`} className="btn btn-secondary btn-sm">
-            Batafsil
+          <Link
+            to={`/xizmatlar/${service.id}`}
+            className="inline-flex items-center gap-1 pb-0.5 text-[12px] font-medium text-emerald-800 transition hover:text-emerald-950"
+          >
+            Batafsil <ArrowUpRight size={13} />
           </Link>
         </div>
       </div>

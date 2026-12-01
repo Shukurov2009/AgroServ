@@ -106,9 +106,7 @@ export default function Dashboard() {
     <div className="soft-gradient">
       <div className="container-page py-8">
         {/* HEADER */}
-        <div className="relative overflow-hidden rounded-3xl bg-emerald-950 p-6 text-white shadow-soft sm:p-8">
-          <div className="pattern-grid absolute inset-0 opacity-30" />
-          <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lime-400/15 blur-3xl" />
+        <div className="relative overflow-hidden rounded-[18px] bg-emerald-950 p-6 text-white shadow-soft sm:p-8">
           <div className="relative flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div className="flex items-start gap-4">
               <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-3xl backdrop-blur">

@@ -15,7 +15,7 @@ export default function ProductCard({ product, compact = false }) {
     event.preventDefault()
     event.stopPropagation()
     const result = await toggleFavorite(product.id)
-    if (result.ok) toast.success(result.added ? 'Sevimlilarga qo\'shildi' : 'Sevimlilardan olib tashlandi')
+    if (result.ok) toast.success(result.added ? "Sevimlilarga qo'shildi" : 'Sevimlilardan olib tashlandi')
     else toast.error(result.error)
   }
 
@@ -23,19 +23,16 @@ export default function ProductCard({ product, compact = false }) {
     event.preventDefault()
     event.stopPropagation()
     const result = await addToCart(product.id, 1)
-    if (result.ok) toast.success('Savatga qo\'shildi')
+    if (result.ok) toast.success("Savatga qo'shildi")
     else toast.error(result.error)
   }
 
   return (
     <article className="card hover-lift group flex flex-col overflow-hidden">
-      <div className={`relative bg-gradient-to-br ${product.gradient} ${compact ? 'h-36' : 'h-44'} overflow-hidden`}>
-        <div className="pattern-dots absolute inset-0 opacity-20" />
-        <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/20 blur-2xl" />
-        <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/25 via-transparent to-transparent" />
+      <div className={`relative overflow-hidden bg-[#efede4] ${compact ? 'h-36' : 'h-40 sm:h-44'}`}>
         <Link to={`/mahsulot/${product.id}`} className="absolute inset-0 flex items-center justify-center">
           <span
-            className={`${compact ? 'text-5xl' : 'text-6xl'} drop-shadow-[0_12px_18px_rgba(0,0,0,0.18)] transition-transform duration-500 group-hover:scale-110`}
+            className={`${compact ? 'text-[46px]' : 'text-[54px]'} leading-none transition-transform duration-500 ease-out group-hover:scale-[1.06]`}
           >
             {product.emoji}
           </span>
@@ -44,71 +41,71 @@ export default function ProductCard({ product, compact = false }) {
               src={product.imageUrl}
               alt={product.title}
               loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+              className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
               onError={(event) => {
                 event.currentTarget.style.display = 'none'
               }}
             />
           )}
         </Link>
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          {product.featured && (
-            <span className="rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[9px] font-black uppercase tracking-wide text-amber-700 shadow-sm backdrop-blur">
-              ⭐ Top
-            </span>
-          )}
-          <span className="rounded-full border border-white/20 bg-emerald-950/35 px-2.5 py-1 text-[9px] font-bold text-white backdrop-blur">
-            {category?.short || product.category}
+
+        {product.featured && (
+          <span className="absolute left-2.5 top-2.5 rounded-md bg-emerald-950/85 px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.08em] text-lime-300">
+            Tanlangan
           </span>
-        </div>
+        )}
+
         <button
           type="button"
           onClick={handleFavorite}
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/90 text-stone-400 shadow-sm backdrop-blur transition hover:scale-110 hover:text-rose-500"
+          className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-950/10 bg-white/95 text-stone-400 transition hover:text-rose-500"
           aria-label="Sevimlilarga qo'shish"
         >
-          <Heart size={15} className={favorite ? 'fill-rose-500 text-rose-500' : ''} />
+          <Heart size={14} className={favorite ? 'fill-rose-500 text-rose-500' : ''} />
         </button>
-        <div className="absolute bottom-2.5 left-3 flex items-center gap-1 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[10px] font-bold text-emerald-900 shadow-sm backdrop-blur">
-          <Star size={11} className="fill-amber-400 text-amber-400" />
-          {(product.rating || 0).toFixed(1)}
-          <span className="font-medium text-stone-400">({product.reviewsCount || 0})</span>
-        </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <Link to={`/mahsulot/${product.id}`}>
-          <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-extrabold leading-snug text-emerald-950 transition group-hover:text-emerald-700">
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-stone-400">
+          <span>{category?.short || product.category}</span>
+          <span className="h-1 w-1 rounded-full bg-stone-300" />
+          <span className="flex items-center gap-0.5 text-stone-500">
+            <Star size={9} className="fill-amber-400 text-amber-400" />
+            {(product.rating || 0).toFixed(1)}
+            <span className="text-stone-400">({product.reviewsCount || 0})</span>
+          </span>
+        </div>
+        <Link to={`/mahsulot/${product.id}`} className="mt-1">
+          <h3 className="line-clamp-2 min-h-[2.4rem] text-[13px] font-medium leading-snug tracking-[-0.01em] text-emerald-950 transition group-hover:text-emerald-700 sm:text-[13.5px]">
             {product.title}
           </h3>
         </Link>
-        <div className="mt-1.5 flex items-center gap-1 text-[10px] font-semibold text-stone-400">
-          <MapPin size={11} />
-          {product.region}
-          <span className="mx-1 h-1 w-1 rounded-full bg-stone-300" />
-          {product.sellerName}
+        <div className="mt-1.5 flex min-w-0 items-center gap-1 text-[10px] text-stone-400">
+          <MapPin size={10} className="shrink-0" />
+          <span className="truncate">
+            {product.region} · {product.sellerName}
+          </span>
         </div>
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
-          <div>
-            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-stone-400">Narx</p>
-            <p className="text-base font-black text-emerald-800">
-              {formatNumber(product.price)}
-              <span className="ml-0.5 text-[10px] font-bold text-stone-400">so'm/{product.unit}</span>
-            </p>
-            <p className={`mt-0.5 text-[10px] font-semibold ${soldOut ? 'text-rose-500' : 'text-stone-400'}`}>
+        <div className="mt-auto pt-3.5">
+          <p className="text-[13.5px] font-semibold leading-tight tracking-[-0.02em] text-emerald-950 sm:text-[15px]">
+            {formatNumber(product.price)}
+            <span className="ml-0.5 text-[10px] font-normal text-stone-400">so'm/{product.unit}</span>
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <p className={`text-[10px] ${soldOut ? 'text-rose-500' : 'text-stone-400'}`}>
               {soldOut ? 'Omborda tugagan' : `Omborda: ${formatNumber(product.stock)} ${product.unit}`}
             </p>
+            <button
+              type="button"
+              onClick={handleAdd}
+              disabled={soldOut}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-950 text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-stone-200 disabled:text-stone-400"
+              aria-label="Savatga qo'shish"
+            >
+              <ShoppingCart size={14} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleAdd}
-            disabled={soldOut}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-400 text-emerald-950 shadow-[0_10px_20px_-12px_rgba(147,189,27,0.9)] transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500"
-            aria-label="Savatga qo'shish"
-          >
-            <ShoppingCart size={15} />
-          </button>
         </div>
       </div>
     </article>

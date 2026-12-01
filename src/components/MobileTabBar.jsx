@@ -19,7 +19,7 @@ export default function MobileTabBar() {
   return (
     <nav
       aria-label="Tezkor navigatsiya"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-950/10 bg-cream/95 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-24px_60px_-34px_rgba(8,31,19,0.55)] backdrop-blur-2xl lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-emerald-950/10 bg-cream/92 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl backdrop-saturate-150 lg:hidden"
     >
       <div className="mx-auto flex max-w-lg items-stretch justify-around px-1.5">
         {tabs.map((tab) => {
@@ -36,25 +36,23 @@ export default function MobileTabBar() {
               key={tab.to}
               to={tab.to}
               aria-current={active ? 'page' : undefined}
-              className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-1"
+              className="flex min-w-0 flex-1 flex-col items-center gap-1 px-0.5 py-1"
             >
-              <span
-                className={`relative flex h-8 w-12 items-center justify-center rounded-full transition ${
-                  active
-                    ? 'bg-lime-300 text-emerald-950 shadow-[0_8px_18px_-10px_rgba(101,163,13,0.9)]'
-                    : 'text-stone-500'
-                }`}
-              >
-                <Icon size={19} strokeWidth={active ? 2.4 : 2} />
+              <span className="relative flex h-7 items-center justify-center">
+                <Icon
+                  size={20}
+                  strokeWidth={active ? 2.1 : 1.75}
+                  className={active ? 'text-emerald-950' : 'text-stone-400'}
+                />
                 {tab.badge > 0 && (
-                  <span className="absolute -right-0.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-950 px-1 text-[8px] font-black text-lime-300 ring-2 ring-cream">
+                  <span className="absolute -right-2.5 -top-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-emerald-800 px-1 text-[8px] font-semibold text-white ring-2 ring-cream">
                     {tab.badge}
                   </span>
                 )}
               </span>
               <span
-                className={`max-w-full truncate text-[9.5px] font-bold leading-none ${
-                  active ? 'text-emerald-950' : 'text-stone-500'
+                className={`max-w-full truncate text-[9.5px] leading-none tracking-[0.01em] ${
+                  active ? 'font-semibold text-emerald-950' : 'font-medium text-stone-400'
                 }`}
               >
                 {tab.label}

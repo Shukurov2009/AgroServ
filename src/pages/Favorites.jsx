@@ -7,6 +7,7 @@ import { formatNumber } from '../lib/format'
 import PageHero from '../components/PageHero'
 import ProductCard from '../components/ProductCard'
 import EmptyState from '../components/EmptyState'
+import CategoryIcon from '../components/CategoryIcon'
 
 export default function Favorites() {
   const { favoriteIds, products } = useStore()
@@ -117,10 +118,10 @@ export default function Favorites() {
                 <button
                   type="button"
                   onClick={() => setCategory('all')}
-                  className={`shrink-0 rounded-xl px-3 py-2 text-[11px] font-bold transition ${
+                  className={`shrink-0 rounded-lg border px-3 py-2 text-[11px] font-medium transition ${
                     category === 'all'
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-stone-100 text-stone-600 hover:bg-emerald-50'
+                      ? 'border-emerald-950 bg-emerald-950 text-white'
+                      : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
                   }`}
                 >
                   Barchasi
@@ -130,13 +131,18 @@ export default function Favorites() {
                     key={item.id}
                     type="button"
                     onClick={() => setCategory(item.id)}
-                    className={`shrink-0 rounded-xl px-3 py-2 text-[11px] font-bold transition ${
+                    className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-[11px] font-medium transition ${
                       category === item.id
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-emerald-50'
+                        ? 'border-emerald-950 bg-emerald-950 text-white'
+                        : 'border-emerald-950/12 text-stone-600 hover:border-emerald-950/30 hover:text-emerald-950'
                     }`}
                   >
-                    {item.icon} {item.short}
+                    <CategoryIcon
+                      id={item.id}
+                      size={13}
+                      className={category === item.id ? 'text-lime-300' : 'text-emerald-700'}
+                    />
+                    {item.short}
                   </button>
                 ))}
               </div>

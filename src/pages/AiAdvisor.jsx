@@ -253,15 +253,15 @@ export default function AiAdvisor() {
         <div className="grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
           {/* CHAT */}
           <div className="card flex h-[520px] flex-col overflow-hidden sm:h-[640px]">
-            <div className="flex items-center justify-between gap-3 border-b border-emerald-900/5 bg-gradient-to-r from-emerald-50 to-lime-50 px-4 py-3">
+            <div className="flex items-center justify-between gap-3 border-b border-emerald-950/[0.07] bg-cream/50 px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <span className="relative flex h-10 w-10 items-center justify-center rounded-[10px] bg-emerald-950 text-lime-300">
                   <Bot size={20} />
-                  <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-lime-400" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-cream bg-emerald-600" />
                 </span>
                 <div>
-                  <p className="text-sm font-black text-emerald-950">AgroServ AI</p>
-                  <p className="flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
+                  <p className="text-sm font-semibold text-emerald-950">AgroServ AI</p>
+                  <p className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.1em] text-emerald-700">
                     <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-emerald-500" />
                     Onlayn · {engine || 'AI maslahat'}
                   </p>
@@ -444,7 +444,7 @@ export default function AiAdvisor() {
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-100">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400"
+                  className="h-full rounded-full bg-emerald-700"
                   style={{
                     width:
                       plan.ai === Infinity
