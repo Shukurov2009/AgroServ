@@ -38,8 +38,10 @@ const WALLET_LABELS = {
   admin_adjust: 'Admin tuzatishi',
   withdrawal: 'Pul yechish',
   withdrawal_refund: 'Yechish qaytarildi',
-  withdrawal_commission: 'Yechish komissiyasi',
+  withdrawal_commission: 'Yechish komissiyasi (eski)',
   delivery_payout: 'Yetkazish haqi',
+  commission: 'Savdo komissiyasi',
+  commission_refund: 'Savdo komissiyasi qaytarildi',
   commission_deduction: 'Naqd savdo komissiyasi',
 }
 
@@ -50,7 +52,22 @@ const WITHDRAWAL_STATUS = {
   cancelled: { label: 'Bekor qilingan', className: 'bg-stone-100 text-stone-500' },
 }
 
-const WITHDRAWAL_COMMISSION_RATE = 5
+function luhnValid(cardNumber = '') {
+  const digits = String(cardNumber).replace(/\D/g, '')
+  if (!/^\d{16}$/.test(digits)) return false
+  let sum = 0
+  let double = false
+  for (let index = digits.length - 1; index >= 0; index -= 1) {
+    let value = Number(digits[index])
+    if (double) {
+      value *= 2
+      if (value > 9) value -= 9
+    }
+    sum += value
+    double = !double
+  }
+  return sum % 10 === 0
+}
 
 function formatCardInput(value = '') {
   return String(value)
@@ -79,6 +96,7 @@ export default function Profile() {
     transactions,
     requestWithdrawal,
     linkCard,
+    settings,
     usedToday,
     aiRemaining,
   } = useStore()
@@ -144,6 +162,10 @@ export default function Profile() {
       toast.error("Karta raqami 16 xonali bo'lishi kerak")
       return
     }
+    if (!luhnValid(digits)) {
+      toast.error("Karta raqami noto'g'ri. Raqamlarni qayta tekshiring.")
+      return
+    }
     if (cardForm.cardHolder.trim().length < 3) {
       toast.error('Karta egasining ismini kiriting')
       return
@@ -198,8 +220,8 @@ export default function Profile() {
       setEditingCard(true)
       return
     }
-    const commission = Math.round((amount * WITHDRAWAL_COMMISSION_RATE) / 100)
-    setWithdrawPreview({ amount, commission, netAmount: amount - commission })
+    const commission = 0
+    setWithdrawPreview({ amount, commission, netAmount: amount })
     setWithdrawOtpOpen(true)
   }
 
@@ -210,7 +232,7 @@ export default function Profile() {
     setWithdrawing(false)
     if (result.ok) {
       toast.success(
-        `Tasdiqlandi. ${formatSom(result.netAmount)} kartangizga o'tkaziladi (komissiya ${formatSom(result.commission)}).`,
+        `Tasdiqlandi. ${formatSom(result.netAmount)} kartangizga o'tkaziladi. Komissiya olinmaydi.`,
       )
       setWithdrawForm({ amount: '' })
       setWithdrawPreview(null)
@@ -462,7 +484,7 @@ export default function Profile() {
                         <CreditCard size={16} className="text-emerald-600" /> To'lov kartasi
                       </h2>
                       <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-stone-500">
-                        Karta bir marta SMS kod bilan tasdiqlanadi va pul yechish shu kartaga tushadi.
+                        Karta bir marta SMS kodi va bank tekshiruvi bilan ulanadi; pul yechish shu kartaga tushadi.
                         O'zgartirish uchun yangi karta va telefon raqamini qayta tasdiqlang.
                       </p>
                     </div>
@@ -490,12 +512,23 @@ export default function Profile() {
                           </p>
                         </div>
                         <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
-                          <BadgeCheck size={11} /> SMS bilan tasdiqlangan
+                          <BadgeCheck size={11} /> Karta va telefon tekshirilgan
                         </span>
                       </div>
                     </div>
                   ) : (
                     <form onSubmit={prepareCardLink} className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div
+                        className={`sm:col-span-2 rounded-xl border p-3 text-[10px] leading-relaxed ${
+                          settings.cardVerifyConfigured
+                            ? 'border-emerald-100 bg-emerald-50/60 text-emerald-800'
+                            : 'border-amber-200 bg-amber-50 text-amber-900'
+                        }`}
+                      >
+                        {settings.cardVerifyConfigured
+                          ? "Karta raqami va telefon raqami bank provayderi orqali tekshiriladi. Mos kelmasa karta ulanmaydi."
+                          : "Karta-telefon tekshirish provayderi sozlanmagan. Hozircha kartani ulash mumkin emas — admin bilan bog'laning."}
+                      </div>
                       <div>
                         <label className="label">Karta raqami *</label>
                         <div className="relative">
@@ -631,20 +664,14 @@ export default function Profile() {
                           </span>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <span className="text-stone-500">Komissiya (5%)</span>
-                          <span className="font-bold text-rose-600">
-                            −{formatSom(Math.round((Math.floor(Number(withdrawForm.amount) || 0) * 5) / 100))}
-                          </span>
-                        </div>
-                        <div className="flex justify-between gap-2 border-t border-stone-200 pt-1">
                           <span className="font-bold text-emerald-950">Kartaga tushadi</span>
                           <span className="font-black text-emerald-700">
-                            {formatSom(
-                              Math.floor(Number(withdrawForm.amount) || 0) -
-                                Math.round((Math.floor(Number(withdrawForm.amount) || 0) * 5) / 100),
-                            )}
+                            {formatSom(Math.floor(Number(withdrawForm.amount) || 0))}
                           </span>
                         </div>
+                        <p className="text-[9px] leading-relaxed text-emerald-600">
+                          Pul yechishda komissiya olinmaydi.
+                        </p>
                       </div>
                     </div>
                     <div className="sm:col-span-2">
@@ -657,8 +684,8 @@ export default function Profile() {
                         {withdrawing ? 'Tasdiqlanmoqda...' : 'SMS kod bilan tasdiqlash'}
                       </button>
                       <p className="mt-2 text-[10px] leading-relaxed text-stone-400">
-                        Tasdiqlash kodi kartaga ulangan telefon raqamiga yuboriladi. 5% komissiya
-                        platforma hamyoniga o'tadi, qolgan summa kartangizga o'tkaziladi.
+                        Tasdiqlash kodi kartaga ulangan telefon raqamiga yuboriladi. To'liq summa
+                        kartangizga o'tkaziladi — pul yechishdan komissiya olinmaydi.
                       </p>
                     </div>
                   </form>
@@ -677,15 +704,18 @@ export default function Profile() {
                               <div>
                                 <p className="text-[11px] font-black text-emerald-950">
                                   {formatSom(entry.amount)}
-                                  {entry.netAmount != null && (
+                                  {entry.netAmount != null && entry.netAmount !== entry.amount && (
                                     <span className="ml-1 text-[10px] font-semibold text-stone-400">
                                       → {formatSom(entry.netAmount)} kartaga
                                     </span>
                                   )}
                                 </p>
                                 <p className="text-[9px] text-stone-400">
-                                  •••• {String(entry.cardNumber).slice(-4)} · komissiya{' '}
-                                  {formatSom(entry.commission || 0)} · {formatDateTime(entry.createdAt)}
+                                  •••• {String(entry.cardNumber).slice(-4)} ·{' '}
+                                  {Number(entry.commission || 0) > 0
+                                    ? `komissiya ${formatSom(entry.commission)}`
+                                    : 'komissiyasiz'}{' '}
+                                  · {formatDateTime(entry.createdAt)}
                                 </p>
                                 {entry.adminNote && (
                                   <p className="mt-0.5 text-[9px] font-semibold text-rose-500">{entry.adminNote}</p>
@@ -948,7 +978,7 @@ export default function Profile() {
         title="Pul yechishni tasdiqlash"
         subtitle={
           withdrawPreview
-            ? `${formatSom(withdrawPreview.netAmount)} kartaga o'tkaziladi. Komissiya ${formatSom(withdrawPreview.commission)}.`
+            ? `${formatSom(withdrawPreview.netAmount)} kartaga o'tkaziladi. Komissiya olinmaydi.`
             : 'Kartaga ulangan telefon raqamiga kod yuboriladi.'
         }
         confirmLabel="Yechishni tasdiqlash"

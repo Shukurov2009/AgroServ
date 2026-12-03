@@ -16,7 +16,6 @@ export default function OtpModal({
   const { sendOtp } = useStore()
   const [digits, setDigits] = useState(['', '', '', '', '', ''])
   const [otpId, setOtpId] = useState('')
-  const [testCode, setTestCode] = useState('')
   const [phoneLast4, setPhoneLast4] = useState('')
   const [sending, setSending] = useState(false)
   const [verifying, setVerifying] = useState(false)
@@ -36,7 +35,6 @@ export default function OtpModal({
       return
     }
     setOtpId(result.otpId || '')
-    setTestCode(result.testCode || '')
     setPhoneLast4(result.phoneLast4 || '')
     setCooldown(60)
     setExpiresIn(300)
@@ -53,7 +51,6 @@ export default function OtpModal({
     sentForOpen.current = true
     setDigits(['', '', '', '', '', ''])
     setOtpId('')
-    setTestCode('')
     setError('')
     sendCode()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,12 +91,6 @@ export default function OtpModal({
     })
     setDigits(next)
     inputs.current[Math.min(text.length, 5)]?.focus()
-  }
-
-  function fillTestCode() {
-    if (!testCode) return
-    setDigits(testCode.split('').slice(0, 6))
-    setError('')
   }
 
   async function confirm() {
@@ -160,18 +151,6 @@ export default function OtpModal({
         <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-emerald-800">
           Telefon raqamiga 6 xonali tasdiqlash kodi yuborildi. Kodni quyidagi kataklarga kiriting.
         </div>
-
-        {testCode && (
-          <button
-            type="button"
-            onClick={fillTestCode}
-            className="w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-left text-[11px] text-amber-800"
-          >
-            <span className="font-black">Test rejimi:</span> SMS provayderi hali sozlanmagan. Kod:{' '}
-            <span className="font-mono text-sm font-black tracking-[0.2em]">{testCode}</span>
-            <span className="mt-0.5 block text-[10px] text-amber-600">Kodni avtomatik to‘ldirish uchun bosing.</span>
-          </button>
-        )}
 
         <div className="flex justify-center gap-1.5 sm:gap-2" onPaste={handlePaste}>
           {digits.map((digit, index) => (

@@ -47,6 +47,7 @@ import {
   releasePromo,
   creditOrderSellers,
   completeOrderPaymentEffects,
+  reverseAdminCommission,
   groupBySeller,
   sellerIncome,
   sellerFee,
@@ -54,8 +55,9 @@ import {
 } from './payments.js'
 import { emailConfigured, sendEmail, passwordResetEmail } from './email.js'
 import { generateAiReply, AI_UNAVAILABLE } from './ai.js'
-import { issueOtp, consumeOtp, testModeActive } from './otp.js'
+import { issueOtp, consumeOtp } from './otp.js'
 import { normalizePhone, isValidUzPhone, smsConfigured } from './sms.js'
+import { cardVerifyConfigured, luhnValid, verifyCardPhone } from './cardVerify.js'
 import {
   assignOrderToCourier,
   assignPendingOrders,
@@ -84,7 +86,8 @@ const DEFAULT_SETTINGS = {
   smsEmail: '',
   smsPassword: '',
   smsFrom: '4546',
-  smsTestMode: true,
+  cardVerifyUrl: '',
+  cardVerifyKey: '',
 }
 
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'completed', 'cancelled']
@@ -108,7 +111,7 @@ function planForRow() {
 }
 
 function publicSettings(settings) {
-  const { aiApiKey, smsPassword: _smsPassword, ...rest } = settings
+  const { aiApiKey, smsPassword: _smsPassword, cardVerifyKey: _cardVerifyKey, ...rest } = settings
   return {
     ...rest,
     aiKeyConfigured: Boolean(aiApiKey),
@@ -121,7 +124,7 @@ function publicSettings(settings) {
         process.env.POLLINATIONS_API_KEY,
     ),
     smsConfigured: smsConfigured(settings),
-    smsTestModeActive: testModeActive(settings),
+    cardVerifyConfigured: cardVerifyConfigured(settings),
   }
 }
 
@@ -1144,6 +1147,7 @@ async function updateOrderStatus(ctx) {
             )
           }
         }
+        await reverseAdminCommission(client, order)
       }
 
       await client.query(
@@ -1942,7 +1946,8 @@ async function updateSettings(ctx) {
     'smsEmail',
     'smsPassword',
     'smsFrom',
-    'smsTestMode',
+    'cardVerifyUrl',
+    'cardVerifyKey',
   ]
   const numeric = new Set([
     'commissionRate',
@@ -1952,8 +1957,7 @@ async function updateSettings(ctx) {
     'deliveryBasePay',
     'deliveryRatePerKm',
   ])
-  const secrets = new Set(['aiApiKey', 'smsPassword'])
-  const booleans = new Set(['smsTestMode'])
+  const secrets = new Set(['aiApiKey', 'smsPassword', 'cardVerifyKey'])
   for (const key of allowed) {
     if (body[key] === undefined) continue
     if (secrets.has(key)) {
@@ -1969,12 +1973,7 @@ async function updateSettings(ctx) {
       }
       continue
     }
-    let value
-    if (booleans.has(key)) {
-      value = body[key] === true || body[key] === 'true' || body[key] === 1 || body[key] === '1'
-    } else {
-      value = numeric.has(key) ? Math.max(0, Number(body[key]) || 0) : clean(body[key], 500)
-    }
+    const value = numeric.has(key) ? Math.max(0, Number(body[key]) || 0) : clean(body[key], 500)
     await query(
       `INSERT INTO settings (key, value) VALUES ($1, $2::jsonb)
        ON CONFLICT (key) DO UPDATE SET value = $2::jsonb`,
@@ -2126,7 +2125,6 @@ function normalizeCardNumber(value = '') {
   return String(value || '').replace(/\D/g, '')
 }
 
-const WITHDRAWAL_COMMISSION_RATE = 5
 const OTP_PURPOSES = new Set(['card_link', 'card_unlink', 'withdrawal', 'checkout'])
 
 async function sendOtp(ctx) {
@@ -2151,6 +2149,13 @@ async function sendOtp(ctx) {
   }
 
   const settings = await loadSettings(null, { withSecrets: true })
+  if (purpose === 'card_link' && !cardVerifyConfigured(settings)) {
+    throw new HttpError(
+      503,
+      "Karta va telefon mosligini tekshirish xizmati sozlanmagan. Karta ulash vaqtincha ishlamaydi. Admin bilan bog'laning.",
+      'CARD_VERIFY_NOT_CONFIGURED',
+    )
+  }
   const result = await issueOtp(
     { query },
     { userId: ctx.user.id, purpose, phone, settings },
@@ -2166,12 +2171,23 @@ async function linkCard(ctx) {
   if (cardNumber.length !== 16) {
     throw new HttpError(400, "Karta raqami 16 xonali bo'lishi kerak", 'BAD_CARD')
   }
+  if (!luhnValid(cardNumber)) {
+    throw new HttpError(400, "Karta raqami noto'g'ri. Raqamlarni qayta tekshiring.", 'BAD_CARD')
+  }
   if (holder.length < 3) {
     throw new HttpError(400, "Karta egasining ismini kiriting", 'BAD_HOLDER')
   }
   if (!isValidUzPhone(phone)) {
     throw new HttpError(400, "Kartaga ulangan telefon raqamini to'g'ri kiriting", 'BAD_PHONE')
   }
+
+  const settings = await loadSettings(null, { withSecrets: true })
+  rateLimit(`card-link:${ctx.user.id}`, 10, 60 * 60 * 1000)
+
+  // Karta raqami va telefon raqami haqiqatan bog'langanini bank/provayder
+  // orqali tekshiramiz. Provayder javob bermasa karta ulanmaydi. Tashqi
+  // so'rovni DB tranzaksiyasidan tashqarida bajaramiz.
+  await verifyCardPhone({ cardNumber, phone, holder, settings })
 
   return withTransaction(async (client) => {
     const otp = await consumeOtp(client, {
@@ -2183,6 +2199,7 @@ async function linkCard(ctx) {
     if (normalizePhone(otp.phone) !== phone) {
       throw new HttpError(400, "Kod boshqa telefon raqamiga yuborilgan", 'OTP_PHONE_MISMATCH')
     }
+
     const { rows } = await client.query(
       `UPDATE users
        SET card_number = $1, card_holder = $2, card_phone = $3,
@@ -2248,8 +2265,10 @@ async function createWithdrawal(ctx) {
       code: body.code,
     })
 
-    const commission = Math.round((amount * WITHDRAWAL_COMMISSION_RATE) / 100)
-    const netAmount = amount - commission
+    // Pul yechishda komissiya olinmaydi. 5% faqat savdo (hamyondan hamyonga
+    // o'tkazma) amalga oshganda ushlanadi.
+    const commission = 0
+    const netAmount = amount
     const id = randomUUID()
 
     await client.query(
@@ -2286,36 +2305,10 @@ async function createWithdrawal(ctx) {
         user.id,
         -amount,
         balance,
-        `Pul yechish · •••• ${String(user.card_number).slice(-4)} · komissiya ${commission} so'm`,
+        `Pul yechish · •••• ${String(user.card_number).slice(-4)} · komissiyasiz`,
         id,
       ],
     )
-
-    if (commission > 0) {
-      const adminResult = await client.query(
-        `SELECT id FROM users
-         WHERE role = 'admin' AND status = 'active'
-         ORDER BY created_at ASC LIMIT 1 FOR UPDATE`,
-      )
-      const admin = adminResult.rows[0]
-      if (admin) {
-        const adminUpdated = await client.query(
-          'UPDATE users SET wallet = wallet + $1, updated_at = now() WHERE id = $2 RETURNING wallet',
-          [commission, admin.id],
-        )
-        await client.query(
-          `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
-           VALUES ($1,'withdrawal_commission',$2,$3,$4,$5,'system','completed')`,
-          [
-            admin.id,
-            commission,
-            Number(adminUpdated.rows[0]?.wallet || 0),
-            `Pul yechish komissiyasi (${amount} so'mdan 5%)`,
-            id,
-          ],
-        )
-      }
-    }
 
     const row = await client.query(
       'SELECT w.*, u.name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.id = $1',

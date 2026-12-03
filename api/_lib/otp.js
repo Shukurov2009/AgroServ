@@ -1,6 +1,6 @@
 import { createHash, randomInt } from 'node:crypto'
 import { HttpError } from './http.js'
-import { sendSms, smsConfigured } from './sms.js'
+import { sendSms } from './sms.js'
 
 const OTP_TTL_MINUTES = 5
 const OTP_COOLDOWN_SECONDS = 60
@@ -9,12 +9,6 @@ const OTP_MAX_ATTEMPTS = 5
 
 function hashOtp(userId, purpose, code) {
   return createHash('sha256').update(`${userId}:${purpose}:${code}`).digest('hex')
-}
-
-export function testModeActive(settings = {}) {
-  const setting = settings.smsTestMode
-  const enabled = setting === true || setting === 'true' || setting === undefined
-  return enabled && !smsConfigured(settings)
 }
 
 export async function issueOtp(client, { userId, purpose, phone, settings }) {
@@ -50,31 +44,26 @@ export async function issueOtp(client, { userId, purpose, phone, settings }) {
     [userId, purpose, phone, hashOtp(userId, purpose, code)],
   )
 
-  const testMode = testModeActive(settings)
-  if (!testMode) {
-    try {
-      await sendSms(settings, phone, `AgroServ tasdiqlash kodi: ${code}. Kod ${OTP_TTL_MINUTES} daqiqa amal qiladi.`)
-    } catch (error) {
-      await client.query('DELETE FROM otp_codes WHERE id = $1', [rows[0].id])
-      if (error.message === 'SMS_NOT_CONFIGURED') {
-        throw new HttpError(
-          503,
-          "SMS xizmati sozlanmagan. Iltimos, adminga murojaat qiling.",
-          'SMS_NOT_CONFIGURED',
-        )
-      }
-      if (error.message === 'BAD_PHONE') {
-        throw new HttpError(400, "Telefon raqami noto'g'ri", 'BAD_PHONE')
-      }
-      throw new HttpError(502, "SMS yuborilmadi. Qayta urinib ko'ring.", 'SMS_FAILED')
+  try {
+    await sendSms(settings, phone, `AgroServ tasdiqlash kodi: ${code}. Kod ${OTP_TTL_MINUTES} daqiqa amal qiladi.`)
+  } catch (error) {
+    await client.query('DELETE FROM otp_codes WHERE id = $1', [rows[0].id])
+    if (error.message === 'SMS_NOT_CONFIGURED') {
+      throw new HttpError(
+        503,
+        "SMS xizmati sozlanmagan. Tasdiqlash kodini faqat haqiqiy SMS orqali olish mumkin. Admin bilan bog'laning.",
+        'SMS_NOT_CONFIGURED',
+      )
     }
+    if (error.message === 'BAD_PHONE') {
+      throw new HttpError(400, "Telefon raqami noto'g'ri", 'BAD_PHONE')
+    }
+    throw new HttpError(502, 'SMS yuborilmadi. Qayta urinib ko\'ring.', 'SMS_FAILED')
   }
 
   return {
     otpId: rows[0].id,
     expiresAt: rows[0].expires_at,
-    testMode,
-    ...(testMode ? { testCode: code } : {}),
   }
 }
 

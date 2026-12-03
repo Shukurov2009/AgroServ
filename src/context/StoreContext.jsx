@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS = {
   manualPaymentNote:
     "To'lovni quyidagi kartaga o'tkazing va to'lov cheki/izohini buyurtma raqami bilan yuboring. Admin tasdiqlagach buyurtma faollashadi.",
   smsConfigured: false,
-  smsTestModeActive: true,
+  cardVerifyConfigured: false,
 }
 
 const EMPTY_STATE = {

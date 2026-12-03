@@ -154,7 +154,12 @@ export default function Admin() {
   const [walletAmount, setWalletAmount] = useState('50000')
   const [cardOpen, setCardOpen] = useState(false)
   const [cardForm, setCardForm] = useState({ cardType: 'UzCard', number: '', holder: 'AgroServ MChJ' })
-  const [settingsForm, setSettingsForm] = useState({ ...settings, aiApiKey: '' })
+  const [settingsForm, setSettingsForm] = useState({
+    ...settings,
+    aiApiKey: '',
+    smsPassword: '',
+    cardVerifyKey: '',
+  })
   const [resetResult, setResetResult] = useState(null)
   const [aiTesting, setAiTesting] = useState(false)
 
@@ -165,10 +170,6 @@ export default function Admin() {
   const withdrawalGross = approvedWithdrawals.reduce((sum, entry) => sum + entry.amount, 0)
   const withdrawalNet = approvedWithdrawals.reduce(
     (sum, entry) => sum + (entry.netAmount ?? entry.amount),
-    0,
-  )
-  const withdrawalCommission = approvedWithdrawals.reduce(
-    (sum, entry) => sum + (entry.commission || 0),
     0,
   )
   const activeBatches = courierBatches.filter((batch) =>
@@ -184,7 +185,7 @@ export default function Admin() {
       .filter((order) => order.status !== 'cancelled')
       .reduce((sum, order) => sum + order.total, 0)
     const commission = transactions
-      .filter((entry) => entry.type === 'commission')
+      .filter((entry) => entry.type === 'commission' || entry.type === 'commission_refund')
       .reduce((sum, entry) => sum + entry.amount, 0)
     const feature = transactions
       .filter((entry) => entry.type === 'feature')
@@ -366,15 +367,16 @@ export default function Admin() {
       freeDeliveryFrom: Number(settingsForm.freeDeliveryFrom) || 0,
       deliveryBasePay: Math.max(0, Number(settingsForm.deliveryBasePay) || 0),
       deliveryRatePerKm: Math.max(0, Number(settingsForm.deliveryRatePerKm) || 0),
-      smsTestMode: Boolean(settingsForm.smsTestMode),
     }
     const keyTyped = String(settingsForm.aiApiKey || '').trim()
     if (!keyTyped) delete payload.aiApiKey
     const smsPasswordTyped = String(settingsForm.smsPassword || '').trim()
     if (!smsPasswordTyped) delete payload.smsPassword
+    const cardVerifyKeyTyped = String(settingsForm.cardVerifyKey || '').trim()
+    if (!cardVerifyKeyTyped) delete payload.cardVerifyKey
     const result = await updateSettings(payload)
     if (result.ok) {
-      setSettingsForm((prev) => ({ ...prev, aiApiKey: '', smsPassword: '' }))
+      setSettingsForm((prev) => ({ ...prev, aiApiKey: '', smsPassword: '', cardVerifyKey: '' }))
       toast.success('Platforma sozlamalari saqlandi')
     } else {
       toast.error(result.error)
@@ -680,7 +682,7 @@ export default function Admin() {
                     {approvedWithdrawals.length} ta
                   </p>
                   <p className="text-[10px] text-stone-500">
-                    {formatSom(withdrawalGross)} yechilgan · komissiya {formatSom(withdrawalCommission)}
+                    {formatSom(withdrawalGross)} yechilgan · komissiyasiz
                   </p>
                   <button
                     type="button"
@@ -1260,7 +1262,7 @@ export default function Admin() {
 
         {tab === 'withdrawals' && (
           <div className="mt-4 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <StatCard
                 icon={<Banknote size={18} />}
                 label="Yechilgan summa"
@@ -1272,15 +1274,8 @@ export default function Admin() {
                 icon={<Wallet size={18} />}
                 label="Kartalarga o'tkazilgan"
                 value={formatSom(withdrawalNet)}
-                hint="Net summa (komissiyadan keyin)"
+                hint="To'liq summa, komissiyasiz"
                 tone="sky"
-              />
-              <StatCard
-                icon={<TrendingUp size={18} />}
-                label="Platforma komissiyasi"
-                value={formatSom(withdrawalCommission)}
-                hint="Har bir yechishdan 5%"
-                tone="amber"
               />
             </div>
 
@@ -1303,7 +1298,6 @@ export default function Admin() {
                       <th>Sana</th>
                       <th>Foydalanuvchi</th>
                       <th>Summa</th>
-                      <th>Komissiya</th>
                       <th>Kartaga</th>
                       <th>Karta / telefon</th>
                       <th>Holat</th>
@@ -1327,9 +1321,6 @@ export default function Admin() {
                             </td>
                             <td className="whitespace-nowrap font-bold text-emerald-800">
                               {formatSom(entry.amount)}
-                            </td>
-                            <td className="whitespace-nowrap text-[10px] font-bold text-rose-600">
-                              −{formatSom(entry.commission || 0)}
                             </td>
                             <td className="whitespace-nowrap font-black text-emerald-700">
                               {formatSom(entry.netAmount ?? entry.amount)}
@@ -1370,11 +1361,11 @@ export default function Admin() {
                 <Banknote size={16} className="text-emerald-600" /> Qoidalar
               </h2>
               <ul className="mt-2 space-y-1 text-[11px] leading-relaxed text-stone-600">
-                <li>• Karta bir marta SMS kod bilan ulanadi; o'zgartirilguncha pul shu kartaga tushadi.</li>
+                <li>• Karta bir marta SMS kod va bank tekshiruvi bilan ulanadi; o'zgartirilguncha pul shu kartaga tushadi.</li>
                 <li>• Minimal summa — 1 so'm, bitta so'rovda maksimal 100 000 000 so'm.</li>
-                <li>• Har bir yechishda 5% komissiya platforma hamyoniga avtomatik tushadi.</li>
+                <li>• Pul yechishda komissiya olinmaydi — karta egasiga to'liq summa o'tkaziladi.</li>
                 <li>• Admin tasdig'i talab qilinmaydi — so'rov darhol «Tasdiqlangan» holatida yaratiladi.</li>
-                <li>• Kartaga o'tkazma bank orqali amalga oshiriladi; net summa jadvalda ko'rsatilgan.</li>
+                <li>• Kartaga o'tkazma bank orqali amalga oshiriladi; summa jadvalda ko'rsatilgan.</li>
               </ul>
             </div>
           </div>
@@ -1918,8 +1909,8 @@ export default function Admin() {
                   <p className="text-xs font-black text-emerald-950">SMS provayderi (Eskiz.uz)</p>
                   <p className="mt-0.5 text-[10px] leading-relaxed text-sky-900/80">
                     {settings.smsConfigured
-                      ? '✅ SMS provayderi ulangan — tasdiqlash kodlari haqiqiy raqamga yuboriladi.'
-                      : "Provayder sozlanmagan — kod test rejimida API javobida va modalda ko'rsatiladi."}
+                      ? "SMS provayderi ulangan — tasdiqlash kodlari haqiqiy raqamga yuboriladi."
+                      : "Provayder sozlanmagan — kod yuborilmaydi. Karta ulash, pul yechish va SMS tasdiqlash vaqtincha ishlamaydi."}
                   </p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <div>
@@ -1953,22 +1944,45 @@ export default function Admin() {
                         placeholder="4546"
                       />
                     </div>
-                    <label className="flex items-start gap-2 rounded-xl border border-sky-200 bg-white p-3 text-[10px] leading-relaxed text-stone-600">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(settingsForm.smsTestMode)}
-                        onChange={(event) =>
-                          setSettingsForm({ ...settingsForm, smsTestMode: event.target.checked })
-                        }
-                        className="mt-0.5 h-3.5 w-3.5 accent-emerald-600"
-                      />
-                      <span>
-                        <span className="block font-bold text-emerald-950">Test rejimi</span>
-                        Yoqilganda provayder sozlanmagan bo'lsa ham kod javobda qaytadi. Haqiqiy SMS
-                        yuborish uchun o'chiring.
-                      </span>
-                    </label>
                   </div>
+                  <p className="mt-2 text-[9px] leading-relaxed text-stone-500">
+                    Test kodi yo'q: provayder sozlanmaguncha hech qanday kod ko'rsatilmaydi va SMS yuborilmaydi.
+                  </p>
+                </div>
+                <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                  <p className="text-xs font-black text-emerald-950">Karta — telefon mosligini tekshirish</p>
+                  <p className="mt-0.5 text-[10px] leading-relaxed text-amber-900/80">
+                    {settings.cardVerifyConfigured
+                      ? 'Provayder ulangan — karta raqami va telefon raqami bank orqali tekshiriladi.'
+                      : "Provayder sozlanmagan — kartani ulash bloklangan. Soxta tasdiqlash o'rniga aniq xato qaytariladi."}
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="label">Tekshirish API manzili</label>
+                      <input
+                        value={settingsForm.cardVerifyUrl || ''}
+                        onChange={(event) => setSettingsForm({ ...settingsForm, cardVerifyUrl: event.target.value })}
+                        className="input"
+                        placeholder="https://bank-api.example.uz/verify-card"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div>
+                      <label className="label">API kaliti</label>
+                      <input
+                        type="password"
+                        value={settingsForm.cardVerifyKey || ''}
+                        onChange={(event) => setSettingsForm({ ...settingsForm, cardVerifyKey: event.target.value })}
+                        className="input"
+                        placeholder={settings.cardVerifyConfigured ? "O'zgartirmaslik uchun bo'sh qoldiring" : 'Bearer kalit'}
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[9px] leading-relaxed text-stone-500">
+                    Provayder POST so'rovini qabul qilishi kerak: cardNumber, phone, holder.
+                    Javobda "verified": true yoki kartaga ulangan telefon raqami qaytishi kerak.
+                  </p>
                 </div>
                 <div className="sm:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
                   <label className="label">AI API kaliti — Gemini yoki Groq</label>

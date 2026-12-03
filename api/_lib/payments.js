@@ -54,6 +54,63 @@ export function groupBySeller(items) {
   return groups
 }
 
+async function firstAdmin(client) {
+  const result = await client.query(
+    `SELECT id FROM users
+     WHERE role = 'admin' AND status = 'active'
+     ORDER BY created_at ASC LIMIT 1 FOR UPDATE`,
+  )
+  return result.rows[0] || null
+}
+
+// Savdo komissiyasi faqat shu yerda — pul hamyondan hamyonga o'tganda —
+// admin hamyoniga tushadi. Pul yechishda komissiya olinmaydi.
+async function creditAdminCommission(client, order) {
+  const amount = Number(order.commission_amount || 0)
+  if (amount <= 0) return
+  const admin = await firstAdmin(client)
+  if (!admin) return
+  const updated = await client.query(
+    'UPDATE users SET wallet = wallet + $1, updated_at = now() WHERE id = $2 RETURNING wallet',
+    [amount, admin.id],
+  )
+  await client.query(
+    `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
+     VALUES ($1,'commission',$2,$3,$4,$5,$6,'completed')`,
+    [
+      admin.id,
+      amount,
+      Number(updated.rows[0]?.wallet || 0),
+      `${order.number} savdo komissiyasi`,
+      order.id,
+      order.payment_method,
+    ],
+  )
+}
+
+export async function reverseAdminCommission(client, order) {
+  const amount = Number(order.commission_amount || 0)
+  if (amount <= 0) return
+  const admin = await firstAdmin(client)
+  if (!admin) return
+  const updated = await client.query(
+    'UPDATE users SET wallet = wallet - $1, updated_at = now() WHERE id = $2 RETURNING wallet',
+    [amount, admin.id],
+  )
+  await client.query(
+    `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
+     VALUES ($1,'commission_refund',$2,$3,$4,$5,$6,'completed')`,
+    [
+      admin.id,
+      -amount,
+      Number(updated.rows[0]?.wallet || 0),
+      `${order.number} bekor qilindi — savdo komissiyasi qaytarildi`,
+      order.id,
+      order.payment_method,
+    ],
+  )
+}
+
 export async function creditOrderSellers(client, order) {
   if (order.credited) return
   const items = Array.isArray(order.items) ? order.items : []
@@ -77,19 +134,7 @@ export async function creditOrderSellers(client, order) {
       ],
     )
   }
-  if (Number(order.commission_amount || 0) > 0) {
-    await client.query(
-      `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
-       VALUES ($1,'commission',$2,NULL,$3,$4,$5,'completed')`,
-      [
-        order.buyer_id,
-        Number(order.commission_amount || 0),
-        `${order.number} buyurtmasi bo'yicha komissiya`,
-        order.id,
-        order.payment_method,
-      ],
-    )
-  }
+  await creditAdminCommission(client, order)
   await client.query('UPDATE orders SET credited = true, updated_at = now() WHERE id = $1', [order.id])
 }
 
@@ -120,18 +165,7 @@ export async function completeOrderPaymentEffects(client, order) {
           ],
         )
       }
-      if (Number(order.commission_amount || 0) > 0) {
-        await client.query(
-          `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
-           VALUES ($1,'commission',$2,NULL,$3,$4,'cash','completed')`,
-          [
-            order.buyer_id,
-            Number(order.commission_amount || 0),
-            `${order.number} buyurtmasi bo'yicha komissiya`,
-            order.id,
-          ],
-        )
-      }
+      await creditAdminCommission(client, order)
       await client.query('UPDATE orders SET credited = true WHERE id = $1', [order.id])
     } else {
       await creditOrderSellers(client, order)

@@ -29,8 +29,13 @@ Loyiha demo emas: foydalanuvchilar, mahsulotlar, buyurtmalar, to'lovlar va stati
 | `CLICK_SERVICE_ID`, `CLICK_MERCHANT_ID`, `CLICK_SECRET_KEY` | Yo'q | Click merchant sozlamalari |
 | `GMAIL_WEBHOOK_URL` | Yo'q | Apps Script Gmail webhook URL (parol tiklash emaili) |
 | `GMAIL_WEBHOOK_SECRET` | Yo'q | Gmail webhook uchun maxfiy kalit |
+| `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM` | OTP uchun | Haqiqiy SMS yuborish. Admin panelda ham kiritish mumkin |
+| `SMS_API_URL`, `SMS_API_KEY` | Yo'q | Eskiz o'rniga shaxsiy SMS API adapteri |
+| `CARD_VERIFY_URL`, `CARD_VERIFY_KEY` | Karta ulash uchun | Karta raqami va telefon mosligini bank/provayder orqali tekshirish |
 
 Google yoki Payme/Click sozlanmagan bo'lsa, tegishli tugma foydalanuvchiga ko'rsatilmaydi; qolgan oqimlar ishlayveradi. `GMAIL_WEBHOOK_URL` va `GMAIL_WEBHOOK_SECRET` bo'lsa, parol tiklash havolasi emailga avtomatik yuboriladi; aks holda so'rov admin panelga tushadi.
+
+SMS provayderi sozlanmasa OTP so'rovi 503 qaytaradi va hech qanday kod API yoki UI'da ko'rsatilmaydi. `CARD_VERIFY_URL`/`CARD_VERIFY_KEY` sozlanmasa karta ulash 503 bilan bloklanadi — soxta tasdiqlash yo'q.
 
 ## Ishga tushirish
 
@@ -75,6 +80,7 @@ Testlar vaqtinchalik foydalanuvchilar yaratadi va oxirida ularni bazadan tozalay
 - **Hamyon:** balansdan darhol yechiladi, sotuvchilarga darhol o'tkaziladi.
 - **Manual bank o'tkazmasi:** buyurtma `pending` holatida turadi; admin chekni tasdiqlagach faollashadi.
 - **Naqd:** buyurtma yakunlanganda summaning 95% sotuvchiga o'tadi — 5% komissiya.
+- **Pul yechish:** SMS va bank tekshiruvidan o'tgan kartaga to'liq summa o'tkaziladi, komissiya 0%.
 - **Payme/Click:** merchant credential’lari bo'lsa redirect va webhook orqali ishlaydi.
 
 ## Deploy
