@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.0.0'
+export const APP_VERSION = '1.0.1'
 
 // GitHub Releases'dagi APK. Yangi versiya chiqarilganda workflow shu faylni yangilaydi.
 export const APK_DOWNLOAD_URL =

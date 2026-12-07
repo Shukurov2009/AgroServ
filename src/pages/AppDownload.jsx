@@ -114,7 +114,7 @@ export default function AppDownload() {
             </p>
 
             <p className="mt-4 font-mono text-[9.5px] uppercase tracking-[0.12em] text-emerald-100/45">
-              v{APP_VERSION} · ≈ 6 MB · Android 7.0+ · Bepul
+              v{APP_VERSION} · ≈ 4 MB · Android 7.0+ · Bepul
             </p>
 
             <a
@@ -138,6 +138,10 @@ export default function AppDownload() {
                 </li>
               ))}
             </ol>
+            <p className="mt-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] leading-relaxed text-emerald-100/50">
+              «Ilova o'rnatilmadi» chiqsa: avval eski AgroServ ilovasini o'chirib tashlang, so'ng
+              yangi APK'ni qayta yuklab o'rnating. Bu imzo yangilangan versiyada kerak bo'ladi.
+            </p>
           </div>
 
           <div className="card flex flex-col p-6 sm:p-8">
