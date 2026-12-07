@@ -9,6 +9,9 @@ on:
       - 'capacitor.config.json'
       - 'package.json'
       - 'package-lock.json'
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -20,7 +23,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -48,14 +51,36 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Decode signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 secret is not configured" >&2
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/agroserv-release.p12"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/agroserv-release.p12" >> "$GITHUB_ENV"
+
       - name: Build APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: "1.0.1"
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK signature
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk agroserv.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk agroserv.apk
 
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
@@ -63,14 +88,15 @@ jobs:
           tag_name: apk-latest
           name: AgroServ APK
           body: |
-            AgroServ Android ilovasi (debug build).
+            AgroServ Android ilovasi (imzolangan release build).
 
             O'rnatish:
             1. `agroserv.apk` faylini yuklab oling.
             2. Telefon sozlamalarida noma'lum manbalardan o'rnatishga ruxsat bering.
             3. Faylni ochib, o'rnatishni yakunlang.
 
-            Ilova doim production saytni yuklaydi, shuning uchun yangilanishlar avtomatik keladi.
+            Agar eski versiya o'rnatilgan bo'lsa va imzo mos kelmasa, avval eski ilovani o'chirib tashlang.
+            Ilova doim production saytni yuklaydi, shuning uchun web yangilanishlar avtomatik keladi.
           files: agroserv.apk
           overwrite_files: true
         env:
