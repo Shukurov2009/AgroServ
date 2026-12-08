@@ -257,11 +257,11 @@ export const PRODUCT_SELLER_ROLES = [
 export const SERVICE_ROLES = ['equipment_renter', 'agronomist', 'worker']
 
 export function canSellProducts(role) {
-  return role === 'admin' || PRODUCT_SELLER_ROLES.includes(role)
+  return PRODUCT_SELLER_ROLES.includes(role)
 }
 
 export function canOfferServices(role) {
-  return role === 'admin' || SERVICE_ROLES.includes(role)
+  return SERVICE_ROLES.includes(role)
 }
 
 export function isBuyerRole(role) {
@@ -283,6 +283,7 @@ export const ROLE_DEFAULT_SERVICE_TYPE = {
 }
 
 export function roleHome(role) {
+  if (role === 'admin') return '/admin'
   if (canSellProducts(role)) return '/dokon'
   if (canOfferServices(role)) return '/xizmatlarim'
   return '/kabinet'

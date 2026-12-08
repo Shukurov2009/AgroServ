@@ -12,7 +12,6 @@ import {
   Mail,
   MapPin,
   Pencil,
-  Phone,
   Save,
   ShieldCheck,
   Sparkles,
@@ -24,6 +23,7 @@ import { REGIONS, ROLES, ROLE_GROUPS, LEGACY_ROLES } from '../lib/constants'
 import { formatDateTime, formatSom } from '../lib/format'
 import { RoleBadge } from '../components/Badges'
 import OtpModal from '../components/OtpModal'
+import PhoneInput, { toUzPhone } from '../components/PhoneInput'
 
 const AVATARS = ['🌱', '🌾', '🚜', '🍎', '🧪', '🌿', '🐄', '👨‍🌾', '👩‍🌾', '🛡️', '🍇', '🔧']
 
@@ -77,14 +77,6 @@ function formatCardInput(value = '') {
     .trim()
 }
 
-function normalizePhoneInput(value = '') {
-  let digits = String(value || '').replace(/\D/g, '')
-  if (digits.length === 9) digits = `998${digits}`
-  if (digits.length === 10 && digits.startsWith('8')) digits = `998${digits.slice(1)}`
-  if (digits.length > 12 && digits.startsWith('998')) digits = digits.slice(0, 12)
-  return digits ? `+${digits}` : ''
-}
-
 export default function Profile() {
   const {
     currentUser,
@@ -118,7 +110,7 @@ export default function Profile() {
   const [cardForm, setCardForm] = useState({
     cardNumber: '',
     cardHolder: currentUser.cardHolder || currentUser.name,
-    phone: normalizePhoneInput(currentUser.phone || ''),
+    phone: toUzPhone(currentUser.phone || ''),
   })
   const [editingCard, setEditingCard] = useState(!currentUser.hasCard)
   const [cardOtpOpen, setCardOtpOpen] = useState(false)
@@ -192,7 +184,7 @@ export default function Profile() {
       setCardForm({
         cardNumber: '',
         cardHolder: currentUser.name,
-        phone: normalizePhoneInput(currentUser.phone || ''),
+        phone: toUzPhone(currentUser.phone || ''),
       })
     } else {
       toast.error(result.error)
@@ -263,8 +255,11 @@ export default function Profile() {
             </h1>
             <p className="mt-1 text-xs text-stone-500">Shaxsiy ma'lumotlar, hamyon, xavfsizlik va rol boshqaruvi</p>
           </div>
-          <Link to="/kabinet" className="btn btn-secondary btn-sm">
-            Kabinetga qaytish
+          <Link
+            to={currentUser.role === 'admin' ? '/admin' : '/kabinet'}
+            className="btn btn-secondary btn-sm"
+          >
+            {currentUser.role === 'admin' ? 'Admin panelga qaytish' : 'Kabinetga qaytish'}
           </Link>
         </div>
 
@@ -389,15 +384,10 @@ export default function Profile() {
                   </div>
                   <div>
                     <label className="label">Telefon</label>
-                    <div className="relative">
-                      <Phone size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
-                      <input
-                        value={profile.phone}
-                        onChange={(event) => setProfile({ ...profile, phone: event.target.value })}
-                        className="input pl-10"
-                        placeholder="+998 90 123 45 67"
-                      />
-                    </div>
+                    <PhoneInput
+                      value={profile.phone}
+                      onChange={(phone) => setProfile({ ...profile, phone })}
+                    />
                   </div>
                   <div>
                     <label className="label">Viloyat</label>
@@ -561,22 +551,11 @@ export default function Profile() {
                       </div>
                       <div className="sm:col-span-2">
                         <label className="label">Kartaga ulangan telefon raqami *</label>
-                        <div className="relative">
-                          <Phone
-                            size={15}
-                            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400"
-                          />
-                          <input
-                            inputMode="tel"
-                            value={cardForm.phone}
-                            onChange={(event) =>
-                              setCardForm({ ...cardForm, phone: normalizePhoneInput(event.target.value) })
-                            }
-                            className="input pl-10"
-                            placeholder="+998 90 123 45 67"
-                            required
-                          />
-                        </div>
+                        <PhoneInput
+                          value={cardForm.phone}
+                          onChange={(phone) => setCardForm({ ...cardForm, phone })}
+                          required
+                        />
                         <p className="mt-1 text-[10px] text-stone-400">
                           Tasdiqlash kodi shu raqamga yuboriladi. Kod kelmasa, operatoringizni tekshiring.
                         </p>
@@ -842,79 +821,75 @@ export default function Profile() {
                   </button>
                 </form>
 
-                <div className="card p-5 sm:p-6">
-                  <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
-                    <Sparkles size={16} className="text-emerald-600" /> Rolni o'zgartirish
-                  </h2>
-                  <p className="mt-1 text-[11px] text-stone-500">
-                    Faoliyatingizga mos rolni tanlang. Rol kabinet imkoniyatlarini o'zgartiradi.
-                  </p>
-                  {isAdmin ? (
-                    <div className="mt-3 rounded-xl bg-lime-50 p-3 text-[11px] text-lime-900">
-                      Administrator roli faqat admin panel orqali boshqa foydalanuvchilarga beriladi.
-                    </div>
-                  ) : (
-                    <>
-                      <div className="mt-3">
-                        <label className="label" htmlFor="profile-role">Rol</label>
-                        <select
-                          id="profile-role"
-                          value={role}
-                          onChange={(event) => setRole(event.target.value)}
-                          className="input"
-                        >
-                          {LEGACY_ROLES.includes(currentUser.role) && (
-                            <option value={currentUser.role}>
-                              {ROLES[currentUser.role].icon} {ROLES[currentUser.role].label} — joriy
-                            </option>
-                          )}
-                          {ROLE_GROUPS.map((group) => (
-                            <optgroup key={group.id} label={group.label}>
-                              {group.roles.map((roleId) => (
-                                <option key={roleId} value={roleId}>
-                                  {ROLES[roleId].icon} {ROLES[roleId].label}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                        </select>
-                        <p className="mt-1.5 text-[10px] leading-relaxed text-stone-500">
-                          {role ? ROLES[role].description : "Faoliyatingizga mos rolni tanlang."}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={saveRole}
-                        disabled={role === currentUser.role}
-                        className="btn btn-primary mt-3"
+                {!isAdmin && (
+                  <div className="card p-5 sm:p-6">
+                    <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
+                      <Sparkles size={16} className="text-emerald-600" /> Rolni o'zgartirish
+                    </h2>
+                    <p className="mt-1 text-[11px] text-stone-500">
+                      Faoliyatingizga mos rolni tanlang. Rol kabinet imkoniyatlarini o'zgartiradi.
+                    </p>
+                    <div className="mt-3">
+                      <label className="label" htmlFor="profile-role">Rol</label>
+                      <select
+                        id="profile-role"
+                        value={role}
+                        onChange={(event) => setRole(event.target.value)}
+                        className="input"
                       >
-                        <Save size={15} /> Rolni saqlash
-                      </button>
-                    </>
-                  )}
-                </div>
+                        {LEGACY_ROLES.includes(currentUser.role) && (
+                          <option value={currentUser.role}>
+                            {ROLES[currentUser.role].icon} {ROLES[currentUser.role].label} — joriy
+                          </option>
+                        )}
+                        {ROLE_GROUPS.map((group) => (
+                          <optgroup key={group.id} label={group.label}>
+                            {group.roles.map((roleId) => (
+                              <option key={roleId} value={roleId}>
+                                {ROLES[roleId].icon} {ROLES[roleId].label}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                      <p className="mt-1.5 text-[10px] leading-relaxed text-stone-500">
+                        {role ? ROLES[role].description : "Faoliyatingizga mos rolni tanlang."}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={saveRole}
+                      disabled={role === currentUser.role}
+                      className="btn btn-primary mt-3"
+                    >
+                      <Save size={15} /> Rolni saqlash
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
             {tab === 'settings' && (
               <div className="space-y-3">
-                <div className="card p-5 sm:p-6">
-                  <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
-                    <Sparkles size={16} className="text-emerald-600" /> Bepul platforma
-                  </h2>
-                  <div className="mt-3 flex flex-col justify-between gap-3 rounded-xl bg-gradient-to-br from-emerald-50 to-lime-50 p-4 sm:flex-row sm:items-center">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600">Sizning imkoniyatingiz</p>
-                      <p className="mt-0.5 text-lg font-black text-emerald-950">🌱 Obuna yo'q</p>
-                      <p className="mt-1 text-[10px] text-stone-500">
-                        Cheksiz e'lon · 5% komissiya · kuniga 50 ta AI savol. Oylik yoki yillik to'lov yo'q.
-                      </p>
+                {!isAdmin && (
+                  <div className="card p-5 sm:p-6">
+                    <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
+                      <Sparkles size={16} className="text-emerald-600" /> Bepul platforma
+                    </h2>
+                    <div className="mt-3 flex flex-col justify-between gap-3 rounded-xl bg-gradient-to-br from-emerald-50 to-lime-50 p-4 sm:flex-row sm:items-center">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600">Sizning imkoniyatingiz</p>
+                        <p className="mt-0.5 text-lg font-black text-emerald-950">🌱 Obuna yo'q</p>
+                        <p className="mt-1 text-[10px] text-stone-500">
+                          Cheksiz e'lon · 5% komissiya · kuniga 50 ta AI savol. Oylik yoki yillik to'lov yo'q.
+                        </p>
+                      </div>
+                      <Link to="/narxlar" className="btn btn-secondary btn-sm shrink-0">
+                        Batafsil
+                      </Link>
                     </div>
-                    <Link to="/narxlar" className="btn btn-secondary btn-sm shrink-0">
-                      Batafsil
-                    </Link>
                   </div>
-                </div>
+                )}
 
                 <div className="card p-5 sm:p-6">
                   <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">

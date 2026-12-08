@@ -809,7 +809,7 @@ async function checkout(ctx) {
     for (const item of items) {
       if (item.type === 'product') {
         const productResult = await client.query(
-          `SELECT p.*, u.name AS seller_name, u.plan AS seller_plan,
+          `SELECT p.*, u.name AS seller_name, u.role AS seller_role, u.plan AS seller_plan,
                   u.plan_expires_at AS seller_plan_expires_at
            FROM products p JOIN users u ON u.id = p.seller_id
            WHERE p.id = $1 FOR UPDATE OF p`,
@@ -830,7 +830,8 @@ async function checkout(ctx) {
             'OUT_OF_STOCK',
           )
         }
-        const rate = commissionRate
+        // Administrator o'z nomidan savdo qilganda komissiya olinmaydi.
+        const rate = product.seller_role === 'admin' ? 0 : commissionRate
         built.push({
           type: 'product',
           refId: product.id,
@@ -847,7 +848,7 @@ async function checkout(ctx) {
         })
       } else if (item.type === 'service') {
         const serviceResult = await client.query(
-          `SELECT s.*, u.plan AS seller_plan, u.plan_expires_at AS seller_plan_expires_at
+          `SELECT s.*, u.role AS seller_role, u.plan AS seller_plan, u.plan_expires_at AS seller_plan_expires_at
            FROM services s JOIN users u ON u.id = s.user_id
            WHERE s.id = $1 FOR UPDATE OF s`,
           [item.refId],
@@ -860,7 +861,8 @@ async function checkout(ctx) {
           throw new HttpError(400, "O'z xizmatingizni band qila olmaysiz", 'OWN_SERVICE')
         }
         const qty = Math.max(1, Math.floor(Number(item.qty) || 1))
-        const rate = commissionRate
+        // Administrator xizmat ko'rsatganda ham komissiya olinmaydi.
+        const rate = service.seller_role === 'admin' ? 0 : commissionRate
         built.push({
           type: 'service',
           refId: service.id,

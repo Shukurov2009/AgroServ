@@ -29,7 +29,7 @@ export function RoleRoute({ roles, children }) {
     return <Navigate to="/login" state={{ from }} replace />
   }
   if (!roles.includes(currentUser.role)) {
-    return <Navigate to="/kabinet" replace />
+    return <Navigate to={currentUser.role === 'admin' ? '/admin' : '/kabinet'} replace />
   }
   return children
 }

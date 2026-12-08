@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import {
   ArrowRight,
   BadgeCheck,
@@ -76,6 +76,9 @@ export default function Dashboard() {
   })()
 
   const recentOrders = [...myOrders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 4)
+
+  // Administratorning shaxsiy kabineti alohida panelda.
+  if (currentUser.role === 'admin') return <Navigate to="/admin" replace />
 
   const quickActions = [
     { to: '/bozor', icon: ShoppingBag, label: 'Bozor', text: "Mahsulot xarid qilish", tone: 'bg-emerald-50 text-emerald-700' },

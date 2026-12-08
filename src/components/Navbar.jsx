@@ -140,12 +140,16 @@ export default function Navbar() {
                       </div>
                     </div>
                     <div className="p-1.5">
-                      <MenuLink to="/kabinet" icon={<LayoutDashboard size={15} />} onClick={() => setUserMenu(false)}>
-                        Kabinet
-                      </MenuLink>
-                      <MenuLink to="/buyurtmalar" icon={<ShoppingCart size={15} />} onClick={() => setUserMenu(false)}>
-                        {currentUser.role === 'delivery' ? 'Yetkazib berish' : 'Buyurtmalar'}
-                      </MenuLink>
+                      {currentUser.role !== 'admin' && (
+                        <>
+                          <MenuLink to="/kabinet" icon={<LayoutDashboard size={15} />} onClick={() => setUserMenu(false)}>
+                            Kabinet
+                          </MenuLink>
+                          <MenuLink to="/buyurtmalar" icon={<ShoppingCart size={15} />} onClick={() => setUserMenu(false)}>
+                            {currentUser.role === 'delivery' ? 'Yetkazib berish' : 'Buyurtmalar'}
+                          </MenuLink>
+                        </>
+                      )}
                       <MenuLink to="/profil" icon={<User size={15} />} onClick={() => setUserMenu(false)}>
                         Profil va hamyon
                       </MenuLink>
@@ -256,8 +260,11 @@ export default function Navbar() {
                 <span className="text-[13px] font-medium text-emerald-950">
                   {currentUser.avatar} {currentUser.name}
                 </span>
-                <Link to="/kabinet" className="text-[12px] font-medium text-emerald-700">
-                  Kabinet →
+                <Link
+                  to={currentUser.role === 'admin' ? '/admin' : '/kabinet'}
+                  className="text-[12px] font-medium text-emerald-700"
+                >
+                  {currentUser.role === 'admin' ? 'Admin panel →' : 'Kabinet →'}
                 </Link>
               </div>
             )}

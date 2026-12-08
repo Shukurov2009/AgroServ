@@ -98,7 +98,7 @@ export default function App() {
             <Route
               path="/dokon"
               element={
-                <RoleRoute roles={[...PRODUCT_SELLER_ROLES, 'admin']}>
+                <RoleRoute roles={PRODUCT_SELLER_ROLES}>
                   <SellerStore />
                 </RoleRoute>
               }
@@ -106,7 +106,7 @@ export default function App() {
             <Route
               path="/xizmatlarim"
               element={
-                <RoleRoute roles={[...SERVICE_ROLES, 'admin']}>
+                <RoleRoute roles={SERVICE_ROLES}>
                   <MyServices />
                 </RoleRoute>
               }
