@@ -235,6 +235,7 @@ export default function Profile() {
   }
 
   const isAdmin = currentUser.role === 'admin'
+  const cardLinkAvailable = Boolean(settings.cardVerifyConfigured && settings.smsConfigured)
   const tabs = [
     { id: 'profile', label: 'Profil', icon: User },
     { id: 'wallet', label: 'Hamyon', icon: Wallet },
@@ -516,14 +517,16 @@ export default function Profile() {
                     <form onSubmit={prepareCardLink} className="mt-4 grid gap-3 sm:grid-cols-2">
                       <div
                         className={`sm:col-span-2 rounded-xl border p-3 text-[10px] leading-relaxed ${
-                          settings.cardVerifyConfigured
+                          cardLinkAvailable
                             ? 'border-emerald-100 bg-emerald-50/60 text-emerald-800'
                             : 'border-amber-200 bg-amber-50 text-amber-900'
                         }`}
                       >
-                        {settings.cardVerifyConfigured
+                        {cardLinkAvailable
                           ? "Karta raqami va telefon raqami bank provayderi orqali tekshiriladi. Mos kelmasa karta ulanmaydi."
-                          : "Karta-telefon tekshirish provayderi sozlanmagan. Hozircha kartani ulash mumkin emas — admin bilan bog'laning."}
+                          : !settings.cardVerifyConfigured
+                            ? "Karta-telefon tekshirish provayderi sozlanmagan. Hozircha kartani ulash mumkin emas — admin bilan bog'laning."
+                            : "SMS xizmati sozlanmagan. Tasdiqlash kodi yuborilmaydi, shuning uchun kartani ulash vaqtincha mumkin emas."}
                       </div>
                       <div>
                         <label className="label">Karta raqami *</label>
@@ -567,7 +570,7 @@ export default function Profile() {
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2 sm:col-span-2">
-                        <button type="submit" className="btn btn-primary">
+                        <button type="submit" className="btn btn-primary" disabled={!cardLinkAvailable}>
                           <ShieldCheck size={15} /> SMS kod olish va kartani ulash
                         </button>
                         {currentUser.hasCard && (
