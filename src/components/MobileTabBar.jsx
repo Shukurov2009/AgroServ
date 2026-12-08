@@ -1,18 +1,21 @@
 import { Link, useLocation } from 'react-router-dom'
-import { House, LogIn, ShoppingCart, Store, UserRound, Wrench } from 'lucide-react'
+import { House, LogIn, ShieldCheck, ShoppingCart, Store, UserRound, Wrench } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
 
 export default function MobileTabBar() {
   const { currentUser, cartCount } = useStore()
   const { pathname } = useLocation()
 
+  const isAdmin = currentUser?.role === 'admin'
   const tabs = [
     { to: '/', icon: House, label: 'Bosh' },
     { to: '/bozor', icon: Store, label: 'Bozor' },
-    { to: '/savat', icon: ShoppingCart, label: 'Savat', badge: cartCount },
+    ...(isAdmin ? [] : [{ to: '/savat', icon: ShoppingCart, label: 'Savat', badge: cartCount }]),
     { to: '/xizmatlar', icon: Wrench, label: 'Xizmatlar' },
     currentUser
-      ? { to: '/kabinet', icon: UserRound, label: 'Kabinet' }
+      ? isAdmin
+        ? { to: '/admin', icon: ShieldCheck, label: 'Admin' }
+        : { to: '/kabinet', icon: UserRound, label: 'Kabinet' }
       : { to: '/login', icon: LogIn, label: 'Kirish' },
   ]
 

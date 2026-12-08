@@ -85,18 +85,20 @@ export default function Navbar() {
           </nav>
 
           <div className="flex items-center gap-0.5 sm:gap-1.5">
-            <Link
-              to="/savat"
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg text-emerald-950 transition hover:bg-emerald-950/[0.06]"
-              aria-label="Savat"
-            >
-              <ShoppingCart size={18} strokeWidth={1.9} />
-              {cartCount > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-800 px-1 text-[9px] font-semibold text-white ring-2 ring-cream">
-                  {cartCount}
-                </span>
-              )}
-            </Link>
+            {currentUser?.role !== 'admin' && (
+              <Link
+                to="/savat"
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg text-emerald-950 transition hover:bg-emerald-950/[0.06]"
+                aria-label="Savat"
+              >
+                <ShoppingCart size={18} strokeWidth={1.9} />
+                {cartCount > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-800 px-1 text-[9px] font-semibold text-white ring-2 ring-cream">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
+            )}
 
             {currentUser ? (
               <div className="relative" ref={menuRef}>

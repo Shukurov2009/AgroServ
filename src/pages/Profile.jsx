@@ -253,7 +253,11 @@ export default function Profile() {
             <h1 className="mt-2 text-2xl font-black tracking-tight text-emerald-950 sm:text-3xl">
               Profil va sozlamalar
             </h1>
-            <p className="mt-1 text-xs text-stone-500">Shaxsiy ma'lumotlar, hamyon, xavfsizlik va rol boshqaruvi</p>
+            <p className="mt-1 text-xs text-stone-500">
+              {isAdmin
+                ? "Shaxsiy ma'lumotlar, hamyon va xavfsizlik"
+                : "Shaxsiy ma'lumotlar, hamyon, xavfsizlik va rol boshqaruvi"}
+            </p>
           </div>
           <Link
             to={currentUser.role === 'admin' ? '/admin' : '/kabinet'}
@@ -280,9 +284,11 @@ export default function Profile() {
                 <h2 className="mt-2 text-base font-black text-emerald-950">{currentUser.name}</h2>
                 <p className="text-[10px] text-stone-400">{currentUser.email}</p>
                 <div className="mt-2 flex flex-wrap gap-1">
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
-                    🌱 Bepul platforma
-                  </span>
+                  {!isAdmin && (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
+                      🌱 Bepul platforma
+                    </span>
+                  )}
                   <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[9px] font-bold text-stone-500">
                     {currentUser.region}
                   </span>
