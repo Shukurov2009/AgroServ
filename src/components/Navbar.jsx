@@ -72,10 +72,10 @@ export default function Navbar() {
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) =>
-                  `relative rounded-md px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] transition ${
+                  `relative rounded-md px-2.5 py-2 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-200 after:absolute after:bottom-0.5 after:left-0 after:h-[2px] after:w-full after:origin-left after:rounded-full after:bg-emerald-700 after:transition-transform after:duration-300 after:ease-out ${
                     isActive
-                      ? 'text-emerald-950 after:absolute after:bottom-0.5 after:left-1/2 after:h-1 after:w-1 after:-translate-x-1/2 after:rounded-full after:bg-emerald-700'
-                      : 'text-stone-500 hover:text-emerald-950'
+                      ? 'text-emerald-950 after:scale-x-100'
+                      : 'text-stone-500 after:scale-x-0 hover:text-emerald-950 hover:after:scale-x-100'
                   }`
                 }
               >
