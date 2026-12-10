@@ -21,14 +21,18 @@ PROXY_PORT="${PAYLOV_PROXY_PORT:-3128}"
 echo "==> Paketlar o'rnatilmoqda..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y squid apache2-utils openssl curl
+apt-get install -y squid openssl curl
 
 if [ -z "$PROXY_PASS" ]; then
   PROXY_PASS="$(openssl rand -hex 18)"
 fi
 
 echo "==> Proxy foydalanuvchisi yaratilmoqda..."
-printf '%s\n' "$PROXY_PASS" | htpasswd -Bci /etc/squid/paylov_passwd "$PROXY_USER"
+# Apache MD5 hash — Squid basic_ncsa_auth barcha versiyalarida ishlaydi.
+PROXY_HASH="$(openssl passwd -apr1 "$PROXY_PASS")"
+printf '%s:%s\n' "$PROXY_USER" "$PROXY_HASH" > /etc/squid/paylov_passwd
+chmod 640 /etc/squid/paylov_passwd
+chown root:proxy /etc/squid/paylov_passwd 2>/dev/null || true
 
 if [ -f /etc/squid/squid.conf ] && [ ! -f /etc/squid/squid.conf.agroserv-original ]; then
   cp /etc/squid/squid.conf /etc/squid/squid.conf.agroserv-original
@@ -43,7 +47,6 @@ coredump_dir /var/spool/squid
 access_log /var/log/squid/access.log squid
 cache_log /var/log/squid/cache.log
 cache deny all
-cache_dir null /tmp
 
 auth_param basic program /usr/lib/squid/basic_ncsa_auth /etc/squid/paylov_passwd
 auth_param basic realm Paylov
@@ -52,6 +55,8 @@ acl authenticated proxy_auth REQUIRED
 acl SSL_ports port 443
 acl paylov_host dstdomain gw.paylov.uz
 
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
 http_access allow authenticated paylov_host SSL_ports
 http_access deny all
 
