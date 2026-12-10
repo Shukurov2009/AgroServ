@@ -123,20 +123,25 @@ function planForRow() {
   return PLANS.free
 }
 
-function publicSettings(settings) {
+function publicSettings(settings, { admin = false } = {}) {
   const {
     aiApiKey,
     smsPassword: _smsPassword,
+    smsEmail,
     cardVerifyKey: _cardVerifyKey,
+    cardVerifyUrl,
     paylovConsumerKey: _paylovConsumerKey,
     paylovConsumerSecret: _paylovConsumerSecret,
     paylovUsername: _paylovUsername,
     paylovPassword: _paylovPassword,
     paylovProxyUrl: _paylovProxyUrl,
+    paylovBaseUrl,
+    smsFrom,
     ...rest
   } = settings
   return {
     ...rest,
+    ...(admin ? { smsEmail, cardVerifyUrl, paylovBaseUrl, smsFrom } : {}),
     aiKeyConfigured: Boolean(aiApiKey),
     aiEnvConfigured: Boolean(
       process.env.GEMINI_API_KEY ||
@@ -417,7 +422,7 @@ async function bootstrap(ctx) {
   ])
 
   return {
-    settings: publicSettings({ ...DEFAULT_SETTINGS, ...settingsFromRows(settingsRows.rows) }),
+    settings: publicSettings({ ...DEFAULT_SETTINGS, ...settingsFromRows(settingsRows.rows) }, { admin }),
     products: productsResult.rows.map(toProduct),
     services: servicesResult.rows.map(toService),
     jobs: jobsResult.rows.map(toJob),
