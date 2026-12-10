@@ -122,12 +122,17 @@ async function requestToken(config, { refreshToken = '', force = false } = {}) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
     })
-  } catch {
-    throw new HttpError(
+  } catch (error) {
+    const cause = error?.cause
+    const detail = [error?.name, cause?.code, cause?.message].filter(Boolean).join(': ')
+    console.error('[paylov] token request failed', detail)
+    const httpError = new HttpError(
       502,
       "Paylov xizmatiga ulanib bo'lmadi. Internet yoki provayder holatini tekshiring.",
       'PAYLOV_UNAVAILABLE',
     )
+    httpError.detail = detail.slice(0, 300)
+    throw httpError
   }
 
   const data = await response.json().catch(() => ({}))
@@ -225,4 +230,36 @@ export async function paylovCheckPhoneMatch(settings, { cardId, phone }) {
     body: { cardId, phone },
   })
   return data?.result?.match === true || data?.result?.phoneMatches === true
+}
+
+/**
+ * Admin uchun ulanish diagnostikasi. Token olish Paylov credentiallari va
+ * merchant hisobi aktivligini tekshiradi. Karta ma'lumotlari yuborilmaydi.
+ * Natija HTTP 200 bilan qaytadi, connected=false bo'lsa sabab ko'rsatiladi.
+ */
+export async function paylovTestConnection(settings) {
+  const config = paylovConfig(settings)
+  if (!paylovConfigured(settings)) {
+    return {
+      connected: false,
+      code: 'PAYLOV_NOT_CONFIGURED',
+      message: "Paylov credentiallari to'liq kiritilmagan.",
+    }
+  }
+  try {
+    const token = await requestToken(config, { force: true })
+    return {
+      connected: true,
+      message: 'Paylov autentifikatsiya muvaffaqiyatli. Merchant hisobi faol.',
+      baseUrl: config.baseUrl,
+      expiresIn: Math.max(0, Math.round((token.expiresAt - Date.now()) / 1000)),
+    }
+  } catch (error) {
+    return {
+      connected: false,
+      code: error.code || 'PAYLOV_ERROR',
+      message: error.message || "Paylovga ulanib bo'lmadi.",
+      detail: error.detail || null,
+    }
+  }
 }

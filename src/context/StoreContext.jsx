@@ -341,6 +341,11 @@ export function StoreProvider({ children }) {
   const toggleCard = useCallback((cardId) => run(() => api.patch(`/cards/${cardId}/toggle`, {})), [run])
 
   const updateSettings = useCallback((patch) => run(() => api.patch('/settings', patch)), [run])
+  const testPaylov = useCallback(
+    (payload) =>
+      run(() => api.post('/settings/paylov/test', payload || {}), { refreshAfter: false }),
+    [run],
+  )
 
   const sendAiMessage = useCallback(async (payload) => {
     try {
@@ -486,6 +491,7 @@ export function StoreProvider({ children }) {
     deleteCard,
     toggleCard,
     updateSettings,
+    testPaylov,
     sendAiMessage,
     subscribeNewsletter,
     validatePromoCode,

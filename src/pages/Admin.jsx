@@ -140,6 +140,7 @@ export default function Admin() {
     deleteCard,
     toggleCard,
     updateSettings,
+    testPaylov,
     sendAiMessage,
     updateProduct,
     deleteProduct,
@@ -166,6 +167,7 @@ export default function Admin() {
   })
   const [resetResult, setResetResult] = useState(null)
   const [aiTesting, setAiTesting] = useState(false)
+  const [paylovTesting, setPaylovTesting] = useState(false)
 
   const unread = messages.filter((message) => !message.read).length
   const pendingPayments = payments.filter((payment) => payment.status === 'pending')
@@ -453,6 +455,33 @@ export default function Admin() {
       }
     } finally {
       setAiTesting(false)
+    }
+  }
+
+  async function checkPaylovConnection() {
+    setPaylovTesting(true)
+    try {
+      const result = await testPaylov({
+        paylovBaseUrl: String(settingsForm.paylovBaseUrl || '').trim(),
+        paylovConsumerKey: String(settingsForm.paylovConsumerKey || '').trim(),
+        paylovConsumerSecret: String(settingsForm.paylovConsumerSecret || '').trim(),
+        paylovUsername: String(settingsForm.paylovUsername || '').trim(),
+        paylovPassword: String(settingsForm.paylovPassword || '').trim(),
+      })
+      if (!result.ok) {
+        toast.error(result.error || 'Paylov tekshiruvi bajarilmadi')
+        return
+      }
+      if (result.connected) {
+        toast.success(result.message || 'Paylov ulanishi ishlaydi', { duration: 6000 })
+      } else {
+        toast.error(
+          `${result.message || 'Paylov ulanmadi'}${result.detail ? ` (${String(result.detail).slice(0, 140)})` : ''}`,
+          { duration: 9000 },
+        )
+      }
+    } finally {
+      setPaylovTesting(false)
     }
   }
 
@@ -2062,6 +2091,24 @@ export default function Admin() {
                     va API javoblarida ko'rsatilmaydi. Karta ulash: createUserCard → Uzcard/Humo SMS →
                     confirmUserCard → checkPhoneMatch.
                   </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={checkPaylovConnection}
+                      disabled={paylovTesting}
+                      className="btn btn-secondary text-[11px]"
+                    >
+                      {paylovTesting ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <ShieldCheck size={13} />
+                      )}
+                      Paylov ulanishini tekshirish
+                    </button>
+                    <span className="text-[9px] text-stone-500">
+                      Kiritilgan (saqlanmagan) credentiallar bilan ham tekshiriladi.
+                    </span>
+                  </div>
                 </div>
                 <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
                   <p className="text-xs font-black text-emerald-950">

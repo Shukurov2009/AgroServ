@@ -63,6 +63,7 @@ import {
   paylovConfigured,
   paylovConfirmUserCard,
   paylovCreateUserCard,
+  paylovTestConnection,
 } from './paylov.js'
 import {
   assignOrderToCourier,
@@ -2020,6 +2021,24 @@ async function updateSettings(ctx) {
   return { settings: await loadSettings() }
 }
 
+async function testPaylovConnection(ctx) {
+  const body = await readBody(ctx.req)
+  rateLimit(`paylov-test:${ctx.user.id}`, 20, 60 * 60 * 1000)
+  const settings = await loadSettings(null, { withSecrets: true })
+  const overrides = {}
+  for (const key of [
+    'paylovBaseUrl',
+    'paylovConsumerKey',
+    'paylovConsumerSecret',
+    'paylovUsername',
+    'paylovPassword',
+  ]) {
+    const value = clean(body[key], 300)
+    if (value) overrides[key] = value
+  }
+  return paylovTestConnection({ ...settings, ...overrides })
+}
+
 async function adminSetRole(ctx) {
   const body = await readBody(ctx.req)
   const role = String(body.role || '')
@@ -3054,6 +3073,7 @@ route('POST', '/cards', addCard, { admin: true })
 route('PATCH', '/cards/:id/toggle', toggleCard, { admin: true })
 route('DELETE', '/cards/:id', deleteCard, { admin: true })
 route('PATCH', '/settings', updateSettings, { admin: true })
+route('POST', '/settings/paylov/test', testPaylovConnection, { admin: true })
 
 export async function handle(req, res) {
   const method = String(req.method || 'GET').toUpperCase()
