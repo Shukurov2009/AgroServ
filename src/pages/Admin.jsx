@@ -164,6 +164,7 @@ export default function Admin() {
     paylovConsumerSecret: '',
     paylovUsername: '',
     paylovPassword: '',
+    paylovProxyUrl: '',
   })
   const [resetResult, setResetResult] = useState(null)
   const [aiTesting, setAiTesting] = useState(false)
@@ -385,6 +386,7 @@ export default function Admin() {
       'paylovConsumerSecret',
       'paylovUsername',
       'paylovPassword',
+      'paylovProxyUrl',
     ]) {
       if (!String(settingsForm[key] || '').trim()) delete payload[key]
     }
@@ -399,6 +401,7 @@ export default function Admin() {
         paylovConsumerSecret: '',
         paylovUsername: '',
         paylovPassword: '',
+        paylovProxyUrl: '',
       }))
       toast.success('Platforma sozlamalari saqlandi')
     } else {
@@ -467,6 +470,7 @@ export default function Admin() {
         paylovConsumerSecret: String(settingsForm.paylovConsumerSecret || '').trim(),
         paylovUsername: String(settingsForm.paylovUsername || '').trim(),
         paylovPassword: String(settingsForm.paylovPassword || '').trim(),
+        paylovProxyUrl: String(settingsForm.paylovProxyUrl || '').trim(),
       })
       if (!result.ok) {
         toast.error(result.error || 'Paylov tekshiruvi bajarilmadi')
@@ -2083,6 +2087,25 @@ export default function Admin() {
                         placeholder={settings.paylovConfigured ? "O'zgartirmaslik uchun bo'sh qoldiring" : 'Merchant paroli'}
                         autoComplete="new-password"
                       />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="label">Statik IP proxy (ixtiyoriy)</label>
+                      <input
+                        type="password"
+                        value={settingsForm.paylovProxyUrl || ''}
+                        onChange={(event) =>
+                          setSettingsForm({ ...settingsForm, paylovProxyUrl: event.target.value })
+                        }
+                        className="input"
+                        placeholder="http://user:parol@statik-ip:3128"
+                        autoComplete="new-password"
+                        spellCheck={false}
+                      />
+                      <p className="mt-1 text-[9px] leading-relaxed text-stone-500">
+                        Paylov merchant server IP manzilini whitelist qiladi. Vercel dinamik IP ishlatadi,
+                        shuning uchun statik IP li HTTPS CONNECT proxy yoki VPS kerak. Proxy IP sini Paylov
+                        onboardingida ko'rsating.
+                      </p>
                     </div>
                   </div>
                   <p className="mt-2 text-[9px] leading-relaxed text-stone-600">

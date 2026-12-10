@@ -34,12 +34,15 @@ Loyiha demo emas: foydalanuvchilar, mahsulotlar, buyurtmalar, to'lovlar va stati
 | `CARD_VERIFY_URL`, `CARD_VERIFY_KEY` | Yo'q | Generic bank/provayder API adapteri (Paylov ishlatilmasa) |
 | `PAYLOV_BASE_URL` | Yo'q | Paylov API bazasi, sukut bo'yicha `https://gw.paylov.uz` |
 | `PAYLOV_CONSUMER_KEY`, `PAYLOV_CONSUMER_SECRET`, `PAYLOV_USERNAME`, `PAYLOV_PASSWORD` | Karta ulash uchun | Paylov merchant credentiallari. Admin panelda ham kiritish mumkin |
+| `PAYLOV_PROXY_URL` | Tavsiya etiladi | Statik IP li HTTPS CONNECT proxy, masalan `http://user:parol@1.2.3.4:3128`. Paylov whitelist qilgan IP shu proxy IP si bo'lishi kerak |
 
 Google yoki Payme/Click sozlanmagan bo'lsa, tegishli tugma foydalanuvchiga ko'rsatilmaydi; qolgan oqimlar ishlayveradi. `GMAIL_WEBHOOK_URL` va `GMAIL_WEBHOOK_SECRET` bo'lsa, parol tiklash havolasi emailga avtomatik yuboriladi; aks holda so'rov admin panelga tushadi.
 
 SMS provayderi sozlanmasa OTP so'rovi 503 qaytaradi va hech qanday kod API yoki UI'da ko'rsatilmaydi. Karta ulash Paylov yoki generic bank API orqali amalga oshiriladi; ikkalasi ham sozlanmasa karta ulash 503 bilan bloklanadi — soxta tasdiqlash yo'q.
 
 Paylov oqimi: `createUserCard` → Uzcard/Humo bank SMS kodi → `confirmUserCard` → `checkPhoneMatch`. Kodni Paylov emas, bank protsessing markazi yuboradi; AgroServ kodni ko'rmaydi va saqlamaydi. Paylov merchant hisobi aktivlashtirilgan bo'lishi shart.
+
+Paylov merchant API odatda serverning statik IP manzilini whitelist qiladi. Vercel funksiyalari dinamik IP dan chiqadi va `gw.paylov.uz` bunday ulanishni TCP darajasida bloklashi mumkin. Shu sababli statik IP li VPS/proxy kerak: Paylov onboardingida proxy IP sini whitelist qildiring va `PAYLOV_PROXY_URL` (yoki Admin → Sozlamalar) ni kiriting. Proxy HTTPS CONNECT ni qo'llashi shart. Admin panelda "Paylov ulanishini tekshirish" tugmasi saqlanmagan credentiallar bilan ham diagnostika qiladi.
 
 ## Ishga tushirish
 

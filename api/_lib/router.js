@@ -100,6 +100,7 @@ const DEFAULT_SETTINGS = {
   paylovConsumerSecret: '',
   paylovUsername: '',
   paylovPassword: '',
+  paylovProxyUrl: '',
 }
 
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'completed', 'cancelled']
@@ -131,6 +132,7 @@ function publicSettings(settings) {
     paylovConsumerSecret: _paylovConsumerSecret,
     paylovUsername: _paylovUsername,
     paylovPassword: _paylovPassword,
+    paylovProxyUrl: _paylovProxyUrl,
     ...rest
   } = settings
   return {
@@ -1978,6 +1980,7 @@ async function updateSettings(ctx) {
     'paylovConsumerSecret',
     'paylovUsername',
     'paylovPassword',
+    'paylovProxyUrl',
   ]
   const numeric = new Set([
     'commissionRate',
@@ -1995,6 +1998,7 @@ async function updateSettings(ctx) {
     'paylovConsumerSecret',
     'paylovUsername',
     'paylovPassword',
+    'paylovProxyUrl',
   ])
   for (const key of allowed) {
     if (body[key] === undefined) continue
@@ -2032,6 +2036,7 @@ async function testPaylovConnection(ctx) {
     'paylovConsumerSecret',
     'paylovUsername',
     'paylovPassword',
+    'paylovProxyUrl',
   ]) {
     const value = clean(body[key], 300)
     if (value) overrides[key] = value

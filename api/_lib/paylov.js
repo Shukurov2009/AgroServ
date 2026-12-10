@@ -1,3 +1,4 @@
+import { ProxyAgent } from 'undici'
 import { HttpError } from './http.js'
 
 /**
@@ -34,12 +35,41 @@ export function paylovConfig(settings = {}) {
     ).trim(),
     username: String(settings.paylovUsername || process.env.PAYLOV_USERNAME || '').trim(),
     password: String(settings.paylovPassword || process.env.PAYLOV_PASSWORD || '').trim(),
+    proxyUrl: String(settings.paylovProxyUrl || process.env.PAYLOV_PROXY_URL || '').trim(),
   }
 }
 
 export function paylovConfigured(settings = {}) {
   const config = paylovConfig(settings)
   return Boolean(config.consumerKey && config.consumerSecret && config.username && config.password)
+}
+
+/**
+ * Paylov odatda merchant serverining statik IP manzilini whitelist qiladi.
+ * Vercel kabi dinamik IP platformalarda PAYLOV_PROXY_URL orqali statik IP li
+ * HTTPS CONNECT proxy ishlatiladi. Proxy yo'q bo'lsa to'g'ridan-to'g'ri
+ * ulanadi.
+ */
+function proxyDispatcher(proxyUrl) {
+  if (!proxyUrl) return undefined
+  if (!globalForPaylov.__agroservPaylovProxies) {
+    globalForPaylov.__agroservPaylovProxies = new Map()
+  }
+  const cache = globalForPaylov.__agroservPaylovProxies
+  if (!cache.has(proxyUrl)) {
+    try {
+      cache.set(proxyUrl, new ProxyAgent({ uri: proxyUrl }))
+    } catch (error) {
+      const httpError = new HttpError(
+        503,
+        "Paylov proxy manzili noto'g'ri. PAYLOV_PROXY_URL ni tekshiring.",
+        'PAYLOV_PROXY_INVALID',
+      )
+      httpError.detail = String(error?.message || '').slice(0, 200)
+      throw httpError
+    }
+  }
+  return cache.get(proxyUrl)
 }
 
 function tokenCache() {
@@ -109,6 +139,7 @@ async function requestToken(config, { refreshToken = '', force = false } = {}) {
   const body = refreshToken
     ? { grant_type: 'refresh_token', refresh_token: refreshToken }
     : { grant_type: 'password', username: config.username, password: config.password }
+  const dispatcher = proxyDispatcher(config.proxyUrl)
 
   let response
   try {
@@ -121,6 +152,7 @@ async function requestToken(config, { refreshToken = '', force = false } = {}) {
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15_000),
+      dispatcher,
     })
   } catch (error) {
     const cause = error?.cause
@@ -128,7 +160,7 @@ async function requestToken(config, { refreshToken = '', force = false } = {}) {
     console.error('[paylov] token request failed', detail)
     const httpError = new HttpError(
       502,
-      "Paylov xizmatiga ulanib bo'lmadi. Internet yoki provayder holatini tekshiring.",
+      "Paylov serveriga ulanib bo'lmadi. Server IP manzili Paylov tomonidan whitelist qilinmagan bo'lishi mumkin. Admin → Sozlamalarda statik IP proxy (PAYLOV_PROXY_URL) sozlang.",
       'PAYLOV_UNAVAILABLE',
     )
     httpError.detail = detail.slice(0, 300)
@@ -159,6 +191,7 @@ async function requestToken(config, { refreshToken = '', force = false } = {}) {
 
 async function call(config, path, { method = 'POST', body, retry = true } = {}) {
   const token = await requestToken(config)
+  const dispatcher = proxyDispatcher(config.proxyUrl)
   let response
   try {
     response = await fetch(`${config.baseUrl}${path}`, {
@@ -170,13 +203,19 @@ async function call(config, path, { method = 'POST', body, retry = true } = {}) 
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),
+      dispatcher,
     })
-  } catch {
-    throw new HttpError(
+  } catch (error) {
+    const cause = error?.cause
+    const detail = [error?.name, cause?.code, cause?.message].filter(Boolean).join(': ')
+    console.error('[paylov] API request failed', detail)
+    const httpError = new HttpError(
       502,
-      "Paylov xizmatiga ulanib bo'lmadi. Birozdan keyin qayta urinib ko'ring.",
+      "Paylov serveriga ulanib bo'lmadi. Statik IP proxy sozlamasini tekshiring.",
       'PAYLOV_UNAVAILABLE',
     )
+    httpError.detail = detail.slice(0, 300)
+    throw httpError
   }
 
   const data = await response.json().catch(() => ({}))
@@ -252,6 +291,7 @@ export async function paylovTestConnection(settings) {
       connected: true,
       message: 'Paylov autentifikatsiya muvaffaqiyatli. Merchant hisobi faol.',
       baseUrl: config.baseUrl,
+      proxyConfigured: Boolean(config.proxyUrl),
       expiresIn: Math.max(0, Math.round((token.expiresAt - Date.now()) / 1000)),
     }
   } catch (error) {
@@ -259,6 +299,7 @@ export async function paylovTestConnection(settings) {
       connected: false,
       code: error.code || 'PAYLOV_ERROR',
       message: error.message || "Paylovga ulanib bo'lmadi.",
+      proxyConfigured: Boolean(config.proxyUrl),
       detail: error.detail || null,
     }
   }

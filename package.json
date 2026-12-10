@@ -34,6 +34,7 @@
     "react-i18next": "^17.0.20",
     "react-router-dom": "^7.18.4",
     "tailwindcss": "^4.3.3",
+    "undici": "^7.30.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
