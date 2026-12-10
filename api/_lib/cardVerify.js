@@ -1,5 +1,6 @@
 import { HttpError } from './http.js'
 import { normalizePhone } from './sms.js'
+import { paylovConfigured } from './paylov.js'
 
 /**
  * Karta- telefon mosligini bank yoki to'lov provayderi orqali tekshirish.
@@ -51,9 +52,21 @@ export function cardVerifyConfig(settings = {}) {
   }
 }
 
-export function cardVerifyConfigured(settings = {}) {
+/**
+ * Karta ulash uchun faol provayder:
+ *   - "paylov"  -> to'liq Paylov oqimi (createUserCard + confirmUserCard + checkPhoneMatch)
+ *   - "generic" -> CARD_VERIFY_URL/CARD_VERIFY_KEY adapteri
+ *   - ""        -> provayder yo'q, karta ulash bloklangan (fail-closed)
+ */
+export function cardVerifyProvider(settings = {}) {
+  if (paylovConfigured(settings)) return 'paylov'
   const { url, key } = cardVerifyConfig(settings)
-  return Boolean(url && key)
+  if (url && key) return 'generic'
+  return ''
+}
+
+export function cardVerifyConfigured(settings = {}) {
+  return Boolean(cardVerifyProvider(settings))
 }
 
 export async function verifyCardPhone({ cardNumber, phone, holder, settings }) {

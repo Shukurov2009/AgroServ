@@ -31,11 +31,15 @@ Loyiha demo emas: foydalanuvchilar, mahsulotlar, buyurtmalar, to'lovlar va stati
 | `GMAIL_WEBHOOK_SECRET` | Yo'q | Gmail webhook uchun maxfiy kalit |
 | `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM` | OTP uchun | Haqiqiy SMS yuborish. Admin panelda ham kiritish mumkin |
 | `SMS_API_URL`, `SMS_API_KEY` | Yo'q | Eskiz o'rniga shaxsiy SMS API adapteri |
-| `CARD_VERIFY_URL`, `CARD_VERIFY_KEY` | Karta ulash uchun | Karta raqami va telefon mosligini bank/provayder orqali tekshirish |
+| `CARD_VERIFY_URL`, `CARD_VERIFY_KEY` | Yo'q | Generic bank/provayder API adapteri (Paylov ishlatilmasa) |
+| `PAYLOV_BASE_URL` | Yo'q | Paylov API bazasi, sukut bo'yicha `https://gw.paylov.uz` |
+| `PAYLOV_CONSUMER_KEY`, `PAYLOV_CONSUMER_SECRET`, `PAYLOV_USERNAME`, `PAYLOV_PASSWORD` | Karta ulash uchun | Paylov merchant credentiallari. Admin panelda ham kiritish mumkin |
 
 Google yoki Payme/Click sozlanmagan bo'lsa, tegishli tugma foydalanuvchiga ko'rsatilmaydi; qolgan oqimlar ishlayveradi. `GMAIL_WEBHOOK_URL` va `GMAIL_WEBHOOK_SECRET` bo'lsa, parol tiklash havolasi emailga avtomatik yuboriladi; aks holda so'rov admin panelga tushadi.
 
-SMS provayderi sozlanmasa OTP so'rovi 503 qaytaradi va hech qanday kod API yoki UI'da ko'rsatilmaydi. `CARD_VERIFY_URL`/`CARD_VERIFY_KEY` sozlanmasa karta ulash 503 bilan bloklanadi — soxta tasdiqlash yo'q.
+SMS provayderi sozlanmasa OTP so'rovi 503 qaytaradi va hech qanday kod API yoki UI'da ko'rsatilmaydi. Karta ulash Paylov yoki generic bank API orqali amalga oshiriladi; ikkalasi ham sozlanmasa karta ulash 503 bilan bloklanadi — soxta tasdiqlash yo'q.
+
+Paylov oqimi: `createUserCard` → Uzcard/Humo bank SMS kodi → `confirmUserCard` → `checkPhoneMatch`. Kodni Paylov emas, bank protsessing markazi yuboradi; AgroServ kodni ko'rmaydi va saqlamaydi. Paylov merchant hisobi aktivlashtirilgan bo'lishi shart.
 
 ## Ishga tushirish
 

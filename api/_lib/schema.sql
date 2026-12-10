@@ -195,6 +195,33 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS card_number text;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS card_holder text;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS card_phone text;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS card_linked_at timestamptz;
+-- Karta qaysi provayder orqali tekshirilgani (paylov yoki generic).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS card_provider text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS card_provider_id text;
+
+-- Paylov orqali karta ulash sessiyasi. SMS kodni Uzcard/Humo protsessing
+-- markazi yuboradi, shuning uchun kodni biz saqlamaymiz — faqat provider cid.
+CREATE TABLE IF NOT EXISTS card_link_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider text NOT NULL DEFAULT 'paylov',
+  provider_card_id text NOT NULL,
+  card_number text NOT NULL,
+  card_holder text NOT NULL,
+  phone text NOT NULL,
+  otp_phone_masked text,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','failed','expired')),
+  attempts integer NOT NULL DEFAULT 0,
+  expires_at timestamptz NOT NULL,
+  confirmed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS card_link_sessions_user_idx ON card_link_sessions(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS card_link_sessions_status_idx ON card_link_sessions(status, expires_at) WHERE status = 'pending';
+
+-- Eski (provaydersiz) sessionlar 10 daqiqadan keyin avtomatik yaroqsiz.
+CREATE INDEX IF NOT EXISTS card_link_sessions_expiry_idx ON card_link_sessions(expires_at) WHERE status = 'pending';
 
 -- Yetkazib beruvchilar navbati.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS delivery_status text NOT NULL DEFAULT 'idle';

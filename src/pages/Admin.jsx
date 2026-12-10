@@ -159,6 +159,10 @@ export default function Admin() {
     aiApiKey: '',
     smsPassword: '',
     cardVerifyKey: '',
+    paylovConsumerKey: '',
+    paylovConsumerSecret: '',
+    paylovUsername: '',
+    paylovPassword: '',
   })
   const [resetResult, setResetResult] = useState(null)
   const [aiTesting, setAiTesting] = useState(false)
@@ -374,9 +378,26 @@ export default function Admin() {
     if (!smsPasswordTyped) delete payload.smsPassword
     const cardVerifyKeyTyped = String(settingsForm.cardVerifyKey || '').trim()
     if (!cardVerifyKeyTyped) delete payload.cardVerifyKey
+    for (const key of [
+      'paylovConsumerKey',
+      'paylovConsumerSecret',
+      'paylovUsername',
+      'paylovPassword',
+    ]) {
+      if (!String(settingsForm[key] || '').trim()) delete payload[key]
+    }
     const result = await updateSettings(payload)
     if (result.ok) {
-      setSettingsForm((prev) => ({ ...prev, aiApiKey: '', smsPassword: '', cardVerifyKey: '' }))
+      setSettingsForm((prev) => ({
+        ...prev,
+        aiApiKey: '',
+        smsPassword: '',
+        cardVerifyKey: '',
+        paylovConsumerKey: '',
+        paylovConsumerSecret: '',
+        paylovUsername: '',
+        paylovPassword: '',
+      }))
       toast.success('Platforma sozlamalari saqlandi')
     } else {
       toast.error(result.error)
@@ -1949,12 +1970,107 @@ export default function Admin() {
                     Test kodi yo'q: provayder sozlanmaguncha hech qanday kod ko'rsatilmaydi va SMS yuborilmaydi.
                   </p>
                 </div>
+                <div className="sm:col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-black text-emerald-950">Karta — telefon mosligi: Paylov</p>
+                      <p className="mt-0.5 text-[10px] leading-relaxed text-emerald-900/80">
+                        {settings.paylovConfigured
+                          ? "Paylov ulangan — karta Uzcard/Humo bank SMS kodi va checkPhoneMatch orqali tekshiriladi."
+                          : "Paylov sozlanmagan — merchant credentiallarini kiriting. Karta ulash faqat real provayder bilan ishlaydi, soxta tasdiqlash yo'q."}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[9px] font-black ${
+                        settings.paylovConfigured
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-amber-200 text-amber-900'
+                      }`}
+                    >
+                      {settings.paylovConfigured ? 'ULANGAN' : 'SOZLANMAGAN'}
+                    </span>
+                  </div>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label className="label">Paylov API manzili</label>
+                      <input
+                        value={settingsForm.paylovBaseUrl || ''}
+                        onChange={(event) =>
+                          setSettingsForm({ ...settingsForm, paylovBaseUrl: event.target.value })
+                        }
+                        className="input"
+                        placeholder="https://gw.paylov.uz"
+                        autoComplete="off"
+                      />
+                    </div>
+                    <div>
+                      <label className="label">Consumer key</label>
+                      <input
+                        value={settingsForm.paylovConsumerKey || ''}
+                        onChange={(event) =>
+                          setSettingsForm({ ...settingsForm, paylovConsumerKey: event.target.value })
+                        }
+                        className="input"
+                        placeholder={settings.paylovConfigured ? "O'zgartirmaslik uchun bo'sh qoldiring" : 'app_...'}
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
+                    <div>
+                      <label className="label">Consumer secret</label>
+                      <input
+                        type="password"
+                        value={settingsForm.paylovConsumerSecret || ''}
+                        onChange={(event) =>
+                          setSettingsForm({ ...settingsForm, paylovConsumerSecret: event.target.value })
+                        }
+                        className="input"
+                        placeholder={settings.paylovConfigured ? "O'zgartirmaslik uchun bo'sh qoldiring" : 'Paylov bergan secret'}
+                        autoComplete="new-password"
+                      />
+                    </div>
+                    <div>
+                      <label className="label">Paylov username</label>
+                      <input
+                        value={settingsForm.paylovUsername || ''}
+                        onChange={(event) =>
+                          setSettingsForm({ ...settingsForm, paylovUsername: event.target.value })
+                        }
+                        className="input"
+                        placeholder={settings.paylovConfigured ? "O'zgartirmaslik uchun bo'sh qoldiring" : 'merchant_username'}
+                        autoComplete="off"
+                        spellCheck={false}
+                      />
+                    </div>
+                    <div>
+                      <label className="label">Paylov password</label>
+                      <input
+                        type="password"
+                        value={settingsForm.paylovPassword || ''}
+                        onChange={(event) =>
+                          setSettingsForm({ ...settingsForm, paylovPassword: event.target.value })
+                        }
+                        className="input"
+                        placeholder={settings.paylovConfigured ? "O'zgartirmaslik uchun bo'sh qoldiring" : 'Merchant paroli'}
+                        autoComplete="new-password"
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[9px] leading-relaxed text-stone-600">
+                    Onboardingdan olingan consumer_key, consumer_secret, username va password. Hisob Paylov
+                    administratori tomonidan aktivlashtirilishi kerak. Credentiallar faqat serverda saqlanadi
+                    va API javoblarida ko'rsatilmaydi. Karta ulash: createUserCard → Uzcard/Humo SMS →
+                    confirmUserCard → checkPhoneMatch.
+                  </p>
+                </div>
                 <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
-                  <p className="text-xs font-black text-emerald-950">Karta — telefon mosligini tekshirish</p>
+                  <p className="text-xs font-black text-emerald-950">
+                    Karta — telefon mosligini tekshirish (generic bank API)
+                  </p>
                   <p className="mt-0.5 text-[10px] leading-relaxed text-amber-900/80">
-                    {settings.cardVerifyConfigured
-                      ? 'Provayder ulangan — karta raqami va telefon raqami bank orqali tekshiriladi.'
-                      : "Provayder sozlanmagan — kartani ulash bloklangan. Soxta tasdiqlash o'rniga aniq xato qaytariladi."}
+                    {settings.cardVerifyProvider === 'generic'
+                      ? 'Generic provayder ulangan — karta raqami va telefon raqami bank API orqali tekshiriladi.'
+                      : "Paylov ishlatilmasa, ixtiyoriy generic bank API adapterini ulashingiz mumkin. Provayder yo'q bo'lsa karta ulash bloklanadi."}
                   </p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <div>

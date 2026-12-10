@@ -57,7 +57,13 @@ import { emailConfigured, sendEmail, passwordResetEmail } from './email.js'
 import { generateAiReply, AI_UNAVAILABLE } from './ai.js'
 import { issueOtp, consumeOtp } from './otp.js'
 import { normalizePhone, isValidUzPhone, smsConfigured } from './sms.js'
-import { cardVerifyConfigured, luhnValid, verifyCardPhone } from './cardVerify.js'
+import { cardVerifyConfigured, cardVerifyProvider, luhnValid, verifyCardPhone } from './cardVerify.js'
+import {
+  paylovCheckPhoneMatch,
+  paylovConfigured,
+  paylovConfirmUserCard,
+  paylovCreateUserCard,
+} from './paylov.js'
 import {
   assignOrderToCourier,
   assignPendingOrders,
@@ -88,6 +94,11 @@ const DEFAULT_SETTINGS = {
   smsFrom: '4546',
   cardVerifyUrl: '',
   cardVerifyKey: '',
+  paylovBaseUrl: 'https://gw.paylov.uz',
+  paylovConsumerKey: '',
+  paylovConsumerSecret: '',
+  paylovUsername: '',
+  paylovPassword: '',
 }
 
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'completed', 'cancelled']
@@ -111,7 +122,16 @@ function planForRow() {
 }
 
 function publicSettings(settings) {
-  const { aiApiKey, smsPassword: _smsPassword, cardVerifyKey: _cardVerifyKey, ...rest } = settings
+  const {
+    aiApiKey,
+    smsPassword: _smsPassword,
+    cardVerifyKey: _cardVerifyKey,
+    paylovConsumerKey: _paylovConsumerKey,
+    paylovConsumerSecret: _paylovConsumerSecret,
+    paylovUsername: _paylovUsername,
+    paylovPassword: _paylovPassword,
+    ...rest
+  } = settings
   return {
     ...rest,
     aiKeyConfigured: Boolean(aiApiKey),
@@ -125,6 +145,8 @@ function publicSettings(settings) {
     ),
     smsConfigured: smsConfigured(settings),
     cardVerifyConfigured: cardVerifyConfigured(settings),
+    cardVerifyProvider: cardVerifyProvider(settings),
+    paylovConfigured: paylovConfigured(settings),
   }
 }
 
@@ -1950,6 +1972,11 @@ async function updateSettings(ctx) {
     'smsFrom',
     'cardVerifyUrl',
     'cardVerifyKey',
+    'paylovBaseUrl',
+    'paylovConsumerKey',
+    'paylovConsumerSecret',
+    'paylovUsername',
+    'paylovPassword',
   ]
   const numeric = new Set([
     'commissionRate',
@@ -1959,7 +1986,15 @@ async function updateSettings(ctx) {
     'deliveryBasePay',
     'deliveryRatePerKm',
   ])
-  const secrets = new Set(['aiApiKey', 'smsPassword', 'cardVerifyKey'])
+  const secrets = new Set([
+    'aiApiKey',
+    'smsPassword',
+    'cardVerifyKey',
+    'paylovConsumerKey',
+    'paylovConsumerSecret',
+    'paylovUsername',
+    'paylovPassword',
+  ])
   for (const key of allowed) {
     if (body[key] === undefined) continue
     if (secrets.has(key)) {
@@ -2151,12 +2186,22 @@ async function sendOtp(ctx) {
   }
 
   const settings = await loadSettings(null, { withSecrets: true })
-  if (purpose === 'card_link' && !cardVerifyConfigured(settings)) {
-    throw new HttpError(
-      503,
-      "Karta va telefon mosligini tekshirish xizmati sozlanmagan. Karta ulash vaqtincha ishlamaydi. Admin bilan bog'laning.",
-      'CARD_VERIFY_NOT_CONFIGURED',
-    )
+  if (purpose === 'card_link') {
+    const provider = cardVerifyProvider(settings)
+    if (provider === 'paylov') {
+      throw new HttpError(
+        400,
+        "Karta tasdiqlash kodi Paylov orqali karta ulashni boshlaganda Uzcard/Humo tomonidan yuboriladi.",
+        'USE_CARD_START',
+      )
+    }
+    if (!cardVerifyConfigured(settings)) {
+      throw new HttpError(
+        503,
+        "Karta va telefon mosligini tekshirish xizmati sozlanmagan. Karta ulash vaqtincha ishlamaydi. Admin bilan bog'laning.",
+        'CARD_VERIFY_NOT_CONFIGURED',
+      )
+    }
   }
   const result = await issueOtp(
     { query },
@@ -2186,6 +2231,14 @@ async function linkCard(ctx) {
   const settings = await loadSettings(null, { withSecrets: true })
   rateLimit(`card-link:${ctx.user.id}`, 10, 60 * 60 * 1000)
 
+  if (cardVerifyProvider(settings) === 'paylov') {
+    throw new HttpError(
+      400,
+      "Paylov karta ulash oqimi faol. Kartani ulash uchun karta ma'lumotlarini yuborib, bank SMS kodini tasdiqlang.",
+      'USE_CARD_CONFIRM',
+    )
+  }
+
   // Karta raqami va telefon raqami haqiqatan bog'langanini bank/provayder
   // orqali tekshiramiz. Provayder javob bermasa karta ulanmaydi. Tashqi
   // so'rovni DB tranzaksiyasidan tashqarida bajaramiz.
@@ -2205,11 +2258,202 @@ async function linkCard(ctx) {
     const { rows } = await client.query(
       `UPDATE users
        SET card_number = $1, card_holder = $2, card_phone = $3,
+           card_provider = 'generic', card_provider_id = NULL,
            card_linked_at = now(), updated_at = now()
        WHERE id = $4 RETURNING *`,
       [cardNumber, holder, phone, ctx.user.id],
     )
     return { user: toUser(rows[0], { self: true }) }
+  })
+}
+
+function normalizeExpireDate(value = '') {
+  const digits = String(value || '').replace(/\D/g, '')
+  if (!/^\d{4}$/.test(digits)) return ''
+  const year = Number(digits.slice(0, 2))
+  const month = Number(digits.slice(2, 4))
+  if (month < 1 || month > 12) return ''
+  // Karta amal qilish muddati shu oyning oxirigacha.
+  const expiresAt = new Date(2000 + year, month, 1)
+  if (expiresAt.getTime() <= Date.now()) return ''
+  return digits
+}
+
+/**
+ * Paylov orqali karta ulashni boshlaydi.
+ * Paylov createUserCard chaqiruvi Uzcard/Humo protsessing markazi orqali
+ * kartaga ulangan telefon raqamiga haqiqiy SMS kod yuboradi. Biz kodni
+ * ko'rmaymiz va saqlamaymiz — faqat Paylov qaytargan cid ni sessiyada
+ * saqlaymiz.
+ */
+async function startCardLink(ctx) {
+  const body = await readBody(ctx.req)
+  const cardNumber = normalizeCardNumber(body.cardNumber)
+  const holder = clean(body.cardHolder, 100)
+  const phone = normalizePhone(body.phone)
+  const expireDate = normalizeExpireDate(body.expireDate)
+
+  if (cardNumber.length !== 16) {
+    throw new HttpError(400, "Karta raqami 16 xonali bo'lishi kerak", 'BAD_CARD')
+  }
+  if (!luhnValid(cardNumber)) {
+    throw new HttpError(400, "Karta raqami noto'g'ri. Raqamlarni qayta tekshiring.", 'BAD_CARD')
+  }
+  if (holder.length < 3) {
+    throw new HttpError(400, "Karta egasining ismini kiriting", 'BAD_HOLDER')
+  }
+  if (!isValidUzPhone(phone)) {
+    throw new HttpError(400, "Kartaga ulangan telefon raqamini to'g'ri kiriting", 'BAD_PHONE')
+  }
+  if (!expireDate) {
+    throw new HttpError(400, "Karta amal qilish muddatini MM/YY ko'rinishida kiriting", 'BAD_EXPIRY')
+  }
+
+  const settings = await loadSettings(null, { withSecrets: true })
+  if (!paylovConfigured(settings)) {
+    throw new HttpError(
+      503,
+      "Paylov provayderi sozlanmagan. Karta ulash vaqtincha ishlamaydi. Admin bilan bog'laning.",
+      'CARD_VERIFY_NOT_CONFIGURED',
+    )
+  }
+  rateLimit(`card-start:${ctx.user.id}`, 6, 60 * 60 * 1000)
+
+  // Yangi urinish eski tugallanmagan sessiyalarni bekor qiladi.
+  await query(
+    `UPDATE card_link_sessions SET status = 'expired'
+     WHERE user_id = $1 AND status = 'pending'`,
+    [ctx.user.id],
+  )
+
+  const created = await paylovCreateUserCard(settings, {
+    userId: ctx.user.id,
+    cardNumber,
+    expireDate,
+    phoneNumber: phone,
+  })
+
+  const { rows } = await query(
+    `INSERT INTO card_link_sessions
+      (user_id, provider, provider_card_id, card_number, card_holder, phone,
+       otp_phone_masked, expires_at)
+     VALUES ($1, 'paylov', $2, $3, $4, $5, $6, now() + interval '10 minutes')
+     RETURNING id, expires_at`,
+    [
+      ctx.user.id,
+      created.cardId,
+      cardNumber,
+      holder,
+      phone,
+      created.otpSentPhone || `••• •• ${phone.slice(-4)}`,
+    ],
+  )
+
+  return {
+    provider: 'paylov',
+    sessionId: rows[0].id,
+    expiresAt: rows[0].expires_at,
+    otpSentPhone: created.otpSentPhone || `••• •• ${phone.slice(-4)}`,
+    phoneLast4: phone.slice(-4),
+  }
+}
+
+/**
+ * Paylov SMS kodini tasdiqlaydi, karta-phone mosligini provayder orqali
+ * tekshiradi va kartani foydalanuvchiga ulaydi.
+ */
+async function confirmCardLink(ctx) {
+  const body = await readBody(ctx.req)
+  const sessionId = clean(body.sessionId, 60)
+  const code = String(body.code || '').replace(/\D/g, '').slice(0, 8)
+  if (!sessionId) {
+    throw new HttpError(400, 'Karta sessiyasi topilmadi. Formani qayta yuboring.', 'CARD_SESSION_REQUIRED')
+  }
+  if (code.length < 4) {
+    throw new HttpError(400, "SMS kodni to'liq kiriting", 'BAD_OTP')
+  }
+  rateLimit(`card-confirm:${ctx.user.id}`, 20, 60 * 60 * 1000)
+
+  const { rows } = await query(
+    `SELECT * FROM card_link_sessions
+     WHERE id = $1 AND user_id = $2 AND provider = 'paylov'`,
+    [sessionId, ctx.user.id],
+  )
+  const session = rows[0]
+  if (!session) {
+    throw new HttpError(400, 'Karta sessiyasi topilmadi. Formani qayta yuboring.', 'CARD_SESSION_NOT_FOUND')
+  }
+  if (session.status !== 'pending') {
+    throw new HttpError(400, 'Bu sessiya allaqachon ishlatilgan. Yangi kod oling.', 'CARD_SESSION_USED')
+  }
+  if (new Date(session.expires_at).getTime() <= Date.now()) {
+    await query(`UPDATE card_link_sessions SET status = 'expired' WHERE id = $1`, [session.id])
+    throw new HttpError(400, 'Sessiya muddati tugagan. Yangi kod oling.', 'CARD_SESSION_EXPIRED')
+  }
+  if (Number(session.attempts) >= 5) {
+    throw new HttpError(429, "Juda ko'p urinish. Yangi kod oling.", 'CARD_OTP_ATTEMPTS')
+  }
+
+  const settings = await loadSettings(null, { withSecrets: true })
+  if (!paylovConfigured(settings)) {
+    throw new HttpError(
+      503,
+      "Paylov provayderi sozlanmagan. Karta ulash vaqtincha ishlamaydi.",
+      'CARD_VERIFY_NOT_CONFIGURED',
+    )
+  }
+
+  let confirmed
+  try {
+    confirmed = await paylovConfirmUserCard(settings, {
+      cardId: session.provider_card_id,
+      otp: code,
+      cardName: session.card_holder,
+    })
+  } catch (error) {
+    if (error.code === 'PAYLOV_VALIDATION' || error.code === 'PAYLOV_ERROR') {
+      await query(
+        `UPDATE card_link_sessions SET attempts = attempts + 1 WHERE id = $1`,
+        [session.id],
+      )
+      throw new HttpError(400, "Tasdiqlash kodi noto'g'ri yoki muddati tugagan.", 'CARD_OTP_INVALID')
+    }
+    throw error
+  }
+
+  const matched = await paylovCheckPhoneMatch(settings, {
+    cardId: confirmed.cardId,
+    phone: session.phone,
+  })
+  if (!matched) {
+    await query(`UPDATE card_link_sessions SET status = 'failed' WHERE id = $1`, [session.id])
+    throw new HttpError(
+      400,
+      "Karta raqami va telefon raqami mos emas. Bank kartangizga ulangan raqamni kiriting.",
+      'CARD_PHONE_MISMATCH',
+    )
+  }
+
+  return withTransaction(async (client) => {
+    const consumed = await client.query(
+      `UPDATE card_link_sessions
+       SET status = 'confirmed', confirmed_at = now()
+       WHERE id = $1 AND status = 'pending'
+       RETURNING id`,
+      [session.id],
+    )
+    if (!consumed.rows[0]) {
+      throw new HttpError(400, 'Bu sessiya allaqachon ishlatilgan. Yangi kod oling.', 'CARD_SESSION_USED')
+    }
+    const { rows: userRows } = await client.query(
+      `UPDATE users
+       SET card_number = $1, card_holder = $2, card_phone = $3,
+           card_provider = 'paylov', card_provider_id = $4,
+           card_linked_at = now(), updated_at = now()
+       WHERE id = $5 RETURNING *`,
+      [session.card_number, session.card_holder, session.phone, confirmed.cardId, ctx.user.id],
+    )
+    return { user: toUser(userRows[0], { self: true }) }
   })
 }
 
@@ -2228,6 +2472,7 @@ async function unlinkCard(ctx) {
     const { rows } = await client.query(
       `UPDATE users
        SET card_number = NULL, card_holder = NULL, card_phone = NULL,
+           card_provider = NULL, card_provider_id = NULL,
            card_linked_at = NULL, updated_at = now()
        WHERE id = $1 RETURNING *`,
       [ctx.user.id],
@@ -2730,6 +2975,8 @@ route('POST', '/auth/change-password', changePassword)
 route('PATCH', '/profile', updateProfile)
 route('POST', '/profile/role', setSelfRole)
 route('POST', '/profile/card', linkCard)
+route('POST', '/profile/card/start', startCardLink)
+route('POST', '/profile/card/confirm', confirmCardLink)
 route('POST', '/profile/card/unlink', unlinkCard)
 route('POST', '/otp/send', sendOtp)
 

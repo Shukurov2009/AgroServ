@@ -77,6 +77,11 @@ function formatCardInput(value = '') {
     .trim()
 }
 
+function formatExpiryInput(value = '') {
+  const digits = String(value).replace(/\D/g, '').slice(0, 4)
+  return digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits
+}
+
 export default function Profile() {
   const {
     currentUser,
@@ -88,6 +93,8 @@ export default function Profile() {
     transactions,
     requestWithdrawal,
     linkCard,
+    startCardLink: startPaylovCardLink,
+    confirmCardLink: confirmPaylovCardLink,
     settings,
     usedToday,
     aiRemaining,
@@ -110,10 +117,13 @@ export default function Profile() {
   const [cardForm, setCardForm] = useState({
     cardNumber: '',
     cardHolder: currentUser.cardHolder || currentUser.name,
+    expireDate: '',
     phone: toUzPhone(currentUser.phone || ''),
   })
   const [editingCard, setEditingCard] = useState(!currentUser.hasCard)
   const [cardOtpOpen, setCardOtpOpen] = useState(false)
+  const [cardSession, setCardSession] = useState(null)
+  const [cardStarting, setCardStarting] = useState(false)
 
   const myWalletTx = walletTx.filter((entry) => entry.userId === currentUser.id)
   const myTransactions = transactions.filter((entry) => entry.userId === currentUser.id)
@@ -147,43 +157,109 @@ export default function Profile() {
     else toast.error(result.error)
   }
 
-  function prepareCardLink(event) {
-    event.preventDefault()
+  function validateCardForm() {
     const digits = cardForm.cardNumber.replace(/\D/g, '')
     if (digits.length !== 16) {
       toast.error("Karta raqami 16 xonali bo'lishi kerak")
-      return
+      return false
     }
     if (!luhnValid(digits)) {
       toast.error("Karta raqami noto'g'ri. Raqamlarni qayta tekshiring.")
-      return
+      return false
     }
     if (cardForm.cardHolder.trim().length < 3) {
       toast.error('Karta egasining ismini kiriting')
-      return
+      return false
+    }
+    const expiryDigits = cardForm.expireDate.replace(/\D/g, '')
+    if (expiryDigits.length !== 4) {
+      toast.error("Karta amal qilish muddatini MM/YY ko'rinishida kiriting")
+      return false
+    }
+    const month = Number(expiryDigits.slice(0, 2))
+    if (month < 1 || month > 12) {
+      toast.error("Amal qilish muddati noto'g'ri (oy 01-12 bo'lishi kerak)")
+      return false
     }
     if (!/^998\d{9}$/.test(cardForm.phone.replace(/\D/g, ''))) {
       toast.error("Kartaga ulangan telefon raqamini to'g'ri kiriting")
+      return false
+    }
+    return true
+  }
+
+  function cardPayload() {
+    const expiryDigits = cardForm.expireDate.replace(/\D/g, '')
+    return {
+      cardNumber: cardForm.cardNumber.replace(/\D/g, ''),
+      cardHolder: cardForm.cardHolder.trim(),
+      phone: cardForm.phone,
+      // Paylov YYMM formatini kutadi (masalan, 12/29 -> 2912).
+      expireDate: `${expiryDigits.slice(2, 4)}${expiryDigits.slice(0, 2)}`,
+    }
+  }
+
+  async function prepareCardLink(event) {
+    event.preventDefault()
+    if (cardStarting || !validateCardForm()) return
+
+    if (isPaylovCard) {
+      setCardStarting(true)
+      const result = await startPaylovCardLink(cardPayload())
+      setCardStarting(false)
+      if (!result.ok) {
+        toast.error(result.error)
+        return
+      }
+      setCardSession({
+        sessionId: result.sessionId,
+        otpSentPhone: result.otpSentPhone,
+      })
+      setCardOtpOpen(true)
       return
     }
+
+    setCardSession(null)
     setCardOtpOpen(true)
   }
 
-  async function confirmCardLink(code, otpId) {
-    const digits = cardForm.cardNumber.replace(/\D/g, '')
-    const result = await linkCard({
-      cardNumber: digits,
-      cardHolder: cardForm.cardHolder.trim(),
-      phone: cardForm.phone,
-      otpId,
-      code,
-    })
+  async function resendCardLink() {
+    if (!validateCardForm()) {
+      return { ok: false, error: 'Karta ma’lumotlarini qayta tekshiring' }
+    }
+    const result = await startPaylovCardLink(cardPayload())
     if (result.ok) {
-      toast.success('Karta SMS kod bilan tasdiqlandi va ulandi')
+      setCardSession({
+        sessionId: result.sessionId,
+        otpSentPhone: result.otpSentPhone,
+      })
+    }
+    return result
+  }
+
+  async function confirmCardOtp(code, otpId) {
+    const payload = cardPayload()
+    const result = isPaylovCard
+      ? await confirmPaylovCardLink({ sessionId: otpId, code })
+      : await linkCard({
+          cardNumber: payload.cardNumber,
+          cardHolder: payload.cardHolder,
+          phone: payload.phone,
+          otpId,
+          code,
+        })
+    if (result.ok) {
+      toast.success(
+        isPaylovCard
+          ? 'Karta bank SMS kodi bilan tasdiqlandi va telefon raqamiga mosligi tekshirildi'
+          : 'Karta SMS kod bilan tasdiqlandi va ulandi',
+      )
       setEditingCard(false)
+      setCardSession(null)
       setCardForm({
         cardNumber: '',
         cardHolder: currentUser.name,
+        expireDate: '',
         phone: toUzPhone(currentUser.phone || ''),
       })
     } else {
@@ -235,7 +311,10 @@ export default function Profile() {
   }
 
   const isAdmin = currentUser.role === 'admin'
-  const cardLinkAvailable = Boolean(settings.cardVerifyConfigured && settings.smsConfigured)
+  const isPaylovCard = settings.cardVerifyProvider === 'paylov'
+  const cardLinkAvailable = isPaylovCard
+    ? Boolean(settings.cardVerifyConfigured)
+    : Boolean(settings.cardVerifyConfigured && settings.smsConfigured)
   const tabs = [
     { id: 'profile', label: 'Profil', icon: User },
     { id: 'wallet', label: 'Hamyon', icon: Wallet },
@@ -523,12 +602,14 @@ export default function Profile() {
                         }`}
                       >
                         {cardLinkAvailable
-                          ? "Karta raqami va telefon raqami bank provayderi orqali tekshiriladi. Mos kelmasa karta ulanmaydi."
+                          ? isPaylovCard
+                            ? "Karta raqami, muddati va telefon raqami Paylov orqali Uzcard/Humo bilan tekshiriladi. Tasdiqlash kodi bank kartangizga ulangan raqamga keladi. Mos kelmasa karta ulanmaydi."
+                            : "Karta raqami va telefon raqami bank provayderi orqali tekshiriladi. Mos kelmasa karta ulanmaydi."
                           : !settings.cardVerifyConfigured
                             ? "Karta-telefon tekshirish provayderi sozlanmagan. Hozircha kartani ulash mumkin emas — admin bilan bog'laning."
                             : "SMS xizmati sozlanmagan. Tasdiqlash kodi yuborilmaydi, shuning uchun kartani ulash vaqtincha mumkin emas."}
                       </div>
-                      <div>
+                      <div className="sm:col-span-2">
                         <label className="label">Karta raqami *</label>
                         <div className="relative">
                           <CreditCard
@@ -558,6 +639,21 @@ export default function Profile() {
                           required
                         />
                       </div>
+                      <div>
+                        <label className="label">Amal qilish muddati *</label>
+                        <input
+                          inputMode="numeric"
+                          value={cardForm.expireDate}
+                          onChange={(event) =>
+                            setCardForm({ ...cardForm, expireDate: formatExpiryInput(event.target.value) })
+                          }
+                          className="input"
+                          placeholder="MM/YY"
+                          maxLength={5}
+                          autoComplete="cc-exp"
+                          required
+                        />
+                      </div>
                       <div className="sm:col-span-2">
                         <label className="label">Kartaga ulangan telefon raqami *</label>
                         <PhoneInput
@@ -566,12 +662,23 @@ export default function Profile() {
                           required
                         />
                         <p className="mt-1 text-[10px] text-stone-400">
-                          Tasdiqlash kodi shu raqamga yuboriladi. Kod kelmasa, operatoringizni tekshiring.
+                          {isPaylovCard
+                            ? "Tasdiqlash kodi Uzcard/Humo tomonidan shu raqamga yuboriladi. Kod kelmasa, bankdagi raqamni tekshiring."
+                            : 'Tasdiqlash kodi shu raqamga yuboriladi. Kod kelmasa, operatoringizni tekshiring.'}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2 sm:col-span-2">
-                        <button type="submit" className="btn btn-primary" disabled={!cardLinkAvailable}>
-                          <ShieldCheck size={15} /> SMS kod olish va kartani ulash
+                        <button
+                          type="submit"
+                          className="btn btn-primary"
+                          disabled={!cardLinkAvailable || cardStarting}
+                        >
+                          <ShieldCheck size={15} />
+                          {cardStarting
+                            ? 'Bank sessiyasi ochilmoqda...'
+                            : isPaylovCard
+                              ? 'Karta ulash va SMS kod olish'
+                              : 'SMS kod olish va kartani ulash'}
                         </button>
                         {currentUser.hasCard && (
                           <button type="button" onClick={() => setEditingCard(false)} className="btn btn-secondary">
@@ -943,13 +1050,29 @@ export default function Profile() {
 
       <OtpModal
         open={cardOtpOpen}
-        onClose={() => setCardOtpOpen(false)}
+        onClose={() => {
+          setCardOtpOpen(false)
+          setCardSession(null)
+        }}
         purpose="card_link"
         phone={cardForm.phone}
         title="Kartani SMS bilan tasdiqlash"
-        subtitle="Kartaga ulangan telefon raqamiga 6 xonali kod yuborildi."
+        subtitle={
+          isPaylovCard
+            ? `Kod ${cardSession?.otpSentPhone || 'kartaga ulangan raqam'} raqamiga Uzcard/Humo tomonidan yuborildi.`
+            : 'Kartaga ulangan telefon raqamiga 6 xonali kod yuborildi.'
+        }
+        notice={
+          isPaylovCard
+            ? "Tasdiqlash kodini Uzcard/Humo protsessing markazi kartangizga ulangan telefon raqamiga yubordi. Bu kod Paylov yoki AgroServ emas — bank SMS'i."
+            : ''
+        }
         confirmLabel="Kartani ulash"
-        onConfirm={confirmCardLink}
+        autoSend={!isPaylovCard}
+        initialId={isPaylovCard ? cardSession?.sessionId || '' : ''}
+        initialPhoneLast4={isPaylovCard ? String(cardSession?.otpSentPhone || '').slice(-4) : ''}
+        onResend={isPaylovCard ? resendCardLink : null}
+        onConfirm={confirmCardOtp}
       />
 
       <OtpModal

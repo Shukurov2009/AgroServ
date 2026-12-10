@@ -10,8 +10,13 @@ export default function OtpModal({
   phone = '',
   title = 'SMS kod bilan tasdiqlash',
   subtitle = '',
+  notice = '',
   confirmLabel = 'Tasdiqlash',
   onConfirm,
+  autoSend = true,
+  initialId = '',
+  initialPhoneLast4 = '',
+  onResend = null,
 }) {
   const { sendOtp } = useStore()
   const [digits, setDigits] = useState(['', '', '', '', '', ''])
@@ -28,14 +33,16 @@ export default function OtpModal({
   async function sendCode() {
     setSending(true)
     setError('')
-    const result = await sendOtp(purpose, phone)
+    const result = onResend ? await onResend() : await sendOtp(purpose, phone)
     setSending(false)
     if (!result.ok) {
       setError(result.error)
       return
     }
-    setOtpId(result.otpId || '')
-    setPhoneLast4(result.phoneLast4 || '')
+    setOtpId(result.otpId || result.sessionId || '')
+    setPhoneLast4(
+      result.phoneLast4 || (result.otpSentPhone ? String(result.otpSentPhone).slice(-4) : ''),
+    )
     setCooldown(60)
     setExpiresIn(300)
     setDigits(['', '', '', '', '', ''])
@@ -50,9 +57,17 @@ export default function OtpModal({
     if (sentForOpen.current) return
     sentForOpen.current = true
     setDigits(['', '', '', '', '', ''])
-    setOtpId('')
     setError('')
-    sendCode()
+    if (initialId) {
+      setOtpId(initialId)
+      setPhoneLast4(initialPhoneLast4 || '')
+      setCooldown(60)
+      setExpiresIn(300)
+      window.setTimeout(() => inputs.current[0]?.focus(), 80)
+      return
+    }
+    setOtpId('')
+    if (autoSend) sendCode()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -149,7 +164,8 @@ export default function OtpModal({
     >
       <div className="space-y-4">
         <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3 text-[11px] leading-relaxed text-emerald-800">
-          Telefon raqamiga 6 xonali tasdiqlash kodi yuborildi. Kodni quyidagi kataklarga kiriting.
+          {notice ||
+            'Telefon raqamiga 6 xonali tasdiqlash kodi yuborildi. Kodni quyidagi kataklarga kiriting.'}
         </div>
 
         <div className="flex justify-center gap-1.5 sm:gap-2" onPaste={handlePaste}>

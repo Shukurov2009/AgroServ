@@ -21,6 +21,8 @@ const DEFAULT_SETTINGS = {
     "To'lovni quyidagi kartaga o'tkazing va to'lov cheki/izohini buyurtma raqami bilan yuboring. Admin tasdiqlagach buyurtma faollashadi.",
   smsConfigured: false,
   cardVerifyConfigured: false,
+  cardVerifyProvider: '',
+  paylovConfigured: false,
 }
 
 const EMPTY_STATE = {
@@ -262,6 +264,16 @@ export function StoreProvider({ children }) {
 
   const linkCard = useCallback((payload) => run(() => api.post('/profile/card', payload)), [run])
 
+  const startCardLink = useCallback(
+    (payload) => run(() => api.post('/profile/card/start', payload), { refreshAfter: false }),
+    [run],
+  )
+
+  const confirmCardLink = useCallback(
+    (payload) => run(() => api.post('/profile/card/confirm', payload)),
+    [run],
+  )
+
   const unlinkCard = useCallback((payload) => run(() => api.post('/profile/card/unlink', payload)), [run])
 
   const courierMarkFull = useCallback(() => run(() => api.post('/courier/batch/full', {})), [run])
@@ -447,6 +459,8 @@ export function StoreProvider({ children }) {
     requestWithdrawal,
     sendOtp,
     linkCard,
+    startCardLink,
+    confirmCardLink,
     unlinkCard,
     courierMarkFull,
     courierMarkDelivered,
