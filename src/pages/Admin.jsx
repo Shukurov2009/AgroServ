@@ -1963,8 +1963,10 @@ export default function Admin() {
                   <p className="text-xs font-black text-emerald-950">SMS provayderi (Eskiz.uz)</p>
                   <p className="mt-0.5 text-[10px] leading-relaxed text-sky-900/80">
                     {settings.smsConfigured
-                      ? "SMS provayderi ulangan — tasdiqlash kodlari haqiqiy raqamga yuboriladi."
-                      : "Provayder sozlanmagan — kod yuborilmaydi. Karta ulash, pul yechish va SMS tasdiqlash vaqtincha ishlamaydi."}
+                      ? "SMS provayderi ulangan — pul yechish va karta uzish kodlari haqiqiy raqamga yuboriladi."
+                      : settings.paylovConfigured
+                        ? "SMS provayderi sozlanmagan — pul yechish va karta uzish kodlari yuborilmaydi. Paylov orqali karta ulash bank SMS kodi bilan ishlaydi."
+                        : "Provayder sozlanmagan — kod yuborilmaydi. Karta ulash va pul yechish vaqtincha ishlamaydi."}
                   </p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <div>

@@ -44,6 +44,12 @@ Paylov oqimi: `createUserCard` → Uzcard/Humo bank SMS kodi → `confirmUserCar
 
 Paylov merchant API odatda serverning statik IP manzilini whitelist qiladi. Vercel funksiyalari dinamik IP dan chiqadi va `gw.paylov.uz` bunday ulanishni TCP darajasida bloklashi mumkin. Shu sababli statik IP li VPS/proxy kerak: Paylov onboardingida proxy IP sini whitelist qildiring va `PAYLOV_PROXY_URL` (yoki Admin → Sozlamalar) ni kiriting. Proxy HTTPS CONNECT ni qo'llashi shart. Admin panelda "Paylov ulanishini tekshirish" tugmasi saqlanmagan credentiallar bilan ham diagnostika qiladi.
 
+Batafsil yo'riqnomalar:
+
+- [Paylov karta ulashini yoqish](docs/paylov-setup.md)
+- [SMS (OTP) provayderini ulash](docs/sms-setup.md)
+- [Generic karta-telefon tekshiruvi](docs/card-verify-generic.md)
+
 ## Ishga tushirish
 
 ```bash
