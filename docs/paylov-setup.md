@@ -31,6 +31,21 @@ Masalan, O'zbekistondagi yoki Paylov ruxsat bergan tarmoqdagi VPS oling. VPS nin
 statik IP sini Paylov onboarding menejeriga yuboring va whitelist qildirishni
 so'rang.
 
+### Avtomatik o'rnatish
+
+Loyihadagi `scripts/setup-paylov-proxy.sh` faylini VPS ga ko'chiring va ishga
+tushiring:
+
+```bash
+sudo bash scripts/setup-paylov-proxy.sh
+```
+
+Skript Squid ni o'rnatadi, tasodifiy parol yaratadi, faqat `gw.paylov.uz:443`
+ga CONNECT ruxsat beradi va oxirida `PAYLOV_PROXY_URL` ni chop etadi. Parolni
+saqlab qo'ying.
+
+### Qo'lda o'rnatish
+
 ```bash
 sudo apt update
 sudo apt install -y squid apache2-utils

@@ -23,6 +23,7 @@ const DEFAULT_SETTINGS = {
   cardVerifyConfigured: false,
   cardVerifyProvider: '',
   paylovConfigured: false,
+  paylovBaseUrl: 'https://gw.paylov.uz',
 }
 
 const EMPTY_STATE = {
