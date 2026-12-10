@@ -172,14 +172,16 @@ export default function Profile() {
       return false
     }
     const expiryDigits = cardForm.expireDate.replace(/\D/g, '')
-    if (expiryDigits.length !== 4) {
-      toast.error("Karta amal qilish muddatini MM/YY ko'rinishida kiriting")
-      return false
-    }
-    const month = Number(expiryDigits.slice(0, 2))
-    if (month < 1 || month > 12) {
-      toast.error("Amal qilish muddati noto'g'ri (oy 01-12 bo'lishi kerak)")
-      return false
+    if (isPaylovCard) {
+      if (expiryDigits.length !== 4) {
+        toast.error("Karta amal qilish muddatini MM/YY ko'rinishida kiriting")
+        return false
+      }
+      const month = Number(expiryDigits.slice(0, 2))
+      if (month < 1 || month > 12) {
+        toast.error("Amal qilish muddati noto'g'ri (oy 01-12 bo'lishi kerak)")
+        return false
+      }
     }
     if (!/^998\d{9}$/.test(cardForm.phone.replace(/\D/g, ''))) {
       toast.error("Kartaga ulangan telefon raqamini to'g'ri kiriting")
@@ -639,21 +641,23 @@ export default function Profile() {
                           required
                         />
                       </div>
-                      <div>
-                        <label className="label">Amal qilish muddati *</label>
-                        <input
-                          inputMode="numeric"
-                          value={cardForm.expireDate}
-                          onChange={(event) =>
-                            setCardForm({ ...cardForm, expireDate: formatExpiryInput(event.target.value) })
-                          }
-                          className="input"
-                          placeholder="MM/YY"
-                          maxLength={5}
-                          autoComplete="cc-exp"
-                          required
-                        />
-                      </div>
+                      {isPaylovCard && (
+                        <div>
+                          <label className="label">Amal qilish muddati *</label>
+                          <input
+                            inputMode="numeric"
+                            value={cardForm.expireDate}
+                            onChange={(event) =>
+                              setCardForm({ ...cardForm, expireDate: formatExpiryInput(event.target.value) })
+                            }
+                            className="input"
+                            placeholder="MM/YY"
+                            maxLength={5}
+                            autoComplete="cc-exp"
+                            required
+                          />
+                        </div>
+                      )}
                       <div className="sm:col-span-2">
                         <label className="label">Kartaga ulangan telefon raqami *</label>
                         <PhoneInput

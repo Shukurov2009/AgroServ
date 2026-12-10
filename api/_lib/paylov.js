@@ -26,6 +26,12 @@ function baseUrl(value) {
   return raw.replace(/\/+$/, '')
 }
 
+/** Paylov telefon raqamni +998XXXXXXXXX ko'rinishida kutadi. */
+function e164(value) {
+  const digits = String(value || '').replace(/\D/g, '')
+  return digits ? `+${digits}` : ''
+}
+
 export function paylovConfig(settings = {}) {
   return {
     baseUrl: baseUrl(settings.paylovBaseUrl),
@@ -98,6 +104,13 @@ function providerError(status, data) {
       503,
       "Paylov hisobi hali faollashtirilmagan. Paylov administratori hisobni aktivlashtirishi kerak. Karta ulash vaqtincha ishlamaydi.",
       'PAYLOV_NOT_ACTIVATED',
+    )
+  }
+  if (/whitelist/i.test(message)) {
+    return new HttpError(
+      503,
+      "Paylov bu server IP manzilini whitelist qilmagan. Paylov onboardingida statik IP ni ko'rsating yoki PAYLOV_PROXY_URL sozlang.",
+      'PAYLOV_IP_NOT_WHITELISTED',
     )
   }
   if (code === 'permission_denied') {
@@ -232,7 +245,7 @@ async function call(config, path, { method = 'POST', body, retry = true } = {}) 
 export async function paylovCreateUserCard(settings, { userId, cardNumber, expireDate, phoneNumber }) {
   const config = paylovConfig(settings)
   const data = await call(config, '/merchant/userCard/createUserCard/', {
-    body: { userId, cardNumber, expireDate, phoneNumber },
+    body: { userId, cardNumber, expireDate, phoneNumber: e164(phoneNumber) },
   })
   const result = data?.result || {}
   const cardId = String(result.cid || result.cardId || '')
@@ -266,7 +279,7 @@ export async function paylovConfirmUserCard(settings, { cardId, otp, cardName = 
 export async function paylovCheckPhoneMatch(settings, { cardId, phone }) {
   const config = paylovConfig(settings)
   const data = await call(config, '/merchant/userCard/checkPhoneMatch/', {
-    body: { cardId, phone },
+    body: { cardId, phone: e164(phone) },
   })
   return data?.result?.match === true || data?.result?.phoneMatches === true
 }
