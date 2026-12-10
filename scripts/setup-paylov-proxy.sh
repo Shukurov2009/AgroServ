@@ -76,7 +76,7 @@ if command -v ufw >/dev/null 2>&1 && ufw status | grep -q "Status: active"; then
   ufw allow "${PROXY_PORT}/tcp" >/dev/null || true
 fi
 
-PUBLIC_IP="$(curl -fsS --max-time 10 https://api.ipify.org || true)"
+PUBLIC_IP="$(curl -4 -fsS --max-time 10 https://api.ipify.org || true)"
 if [ -z "$PUBLIC_IP" ]; then
   PUBLIC_IP="$(hostname -I | awk '{print $1}')"
 fi

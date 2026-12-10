@@ -123,6 +123,24 @@ qildiring.
 Kod hech qachon AgroServ tomonidan ko'rsatilmaydi yoki saqlanmaydi. SMS ni bank
 protsessing markazi yuboradi.
 
+## 5. Go-live checklist
+
+- [ ] O'zbekistonda yoki Paylov ruxsat bergan tarmoqda statik IP li VPS olindi.
+- [ ] `sudo bash scripts/setup-paylov-proxy.sh` ishga tushirildi.
+- [ ] Skript chiqargan IP Paylov onboarding menejeriga yuborildi va whitelist
+      qilindi.
+- [ ] Paylov merchant hisobi aktivlashtirildi.
+- [ ] Admin → Sozlamalarda consumer key/secret, username/password va proxy URL
+      kiritildi.
+- [ ] **Paylov ulanishini tekshirish** natijasi:
+      `Paylov autentifikatsiya muvaffaqiyatli. Merchant hisobi faol.`
+- [ ] Kichik summa bilan real karta ulash sinovi o'tkazildi:
+      `createUserCard` → bank SMS → `confirmUserCard` → `checkPhoneMatch`.
+- [ ] Mos kelmaydigan telefon bilan sinovda karta ulanmasligi tasdiqlandi.
+- [ ] Eskiz SMS pul yechish va karta uzish uchun sozlandi
+      ([sms-setup.md](sms-setup.md)).
+- [ ] Sinovdan keyin test karta va test ma'lumotlari tozalandi.
+
 ## Muhim eslatmalar
 
 - Paylov hisobi aktivlashtirilmaguncha real karta ulash ishlamaydi.
