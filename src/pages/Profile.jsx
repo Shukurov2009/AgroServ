@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -6,17 +6,22 @@ import {
   ArrowRight,
   BadgeCheck,
   Bot,
+  Clock,
   CreditCard,
   KeyRound,
+  Loader2,
   Lock,
   Mail,
   MapPin,
   Pencil,
   Save,
+  Search,
+  Send,
   ShieldCheck,
   Sparkles,
   User,
   Wallet,
+  X,
 } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
 import { REGIONS, ROLES, ROLE_GROUPS, LEGACY_ROLES } from '../lib/constants'
@@ -43,11 +48,19 @@ const WALLET_LABELS = {
   commission: 'Savdo komissiyasi',
   commission_refund: 'Savdo komissiyasi qaytarildi',
   commission_deduction: 'Naqd savdo komissiyasi',
+  transfer_in: "Hamyon o'tkazmasi (kirdi)",
+  transfer_out: "Hamyon o'tkazmasi (chiqdi)",
+}
+
+const PAYMENT_LABELS = {
+  manual: "Bank o'tkazmasi",
+  payme: 'Payme',
+  click: 'Click',
 }
 
 const WITHDRAWAL_STATUS = {
-  pending: { label: "Ko'rib chiqilmoqda", className: 'bg-amber-50 text-amber-700' },
-  approved: { label: 'Tasdiqlangan', className: 'bg-emerald-50 text-emerald-700' },
+  pending: { label: "Admin tasdig'i kutilmoqda", className: 'bg-amber-50 text-amber-700' },
+  approved: { label: "To'langan", className: 'bg-emerald-50 text-emerald-700' },
   rejected: { label: 'Rad etilgan', className: 'bg-rose-50 text-rose-600' },
   cancelled: { label: 'Bekor qilingan', className: 'bg-stone-100 text-stone-500' },
 }
@@ -90,8 +103,13 @@ export default function Profile() {
     setSelfRole,
     walletTx,
     withdrawals,
+    walletTransfers,
+    payments,
     transactions,
     requestWithdrawal,
+    searchWalletRecipients,
+    transferWallet,
+    cancelPayment,
     linkCard,
     startCardLink: startPaylovCardLink,
     confirmCardLink: confirmPaylovCardLink,
@@ -124,10 +142,125 @@ export default function Profile() {
   const [cardOtpOpen, setCardOtpOpen] = useState(false)
   const [cardSession, setCardSession] = useState(null)
   const [cardStarting, setCardStarting] = useState(false)
+  const [recipientQuery, setRecipientQuery] = useState('')
+  const [recipientResults, setRecipientResults] = useState([])
+  const [recipientSearching, setRecipientSearching] = useState(false)
+  const [recipientSearched, setRecipientSearched] = useState(false)
+  const [transferRecipient, setTransferRecipient] = useState(null)
+  const [transferForm, setTransferForm] = useState({ amount: '', note: '', password: '' })
+  const [transferring, setTransferring] = useState(false)
+  const [cancellingPaymentId, setCancellingPaymentId] = useState('')
+  const transferRequestRef = useRef({ key: '', id: '' })
 
   const myWalletTx = walletTx.filter((entry) => entry.userId === currentUser.id)
   const myTransactions = transactions.filter((entry) => entry.userId === currentUser.id)
   const myWithdrawals = withdrawals.filter((entry) => entry.userId === currentUser.id)
+  const myPendingTopups = payments.filter(
+    (entry) => entry.userId === currentUser.id && entry.purpose === 'wallet_topup' && entry.status === 'pending',
+  )
+  const myTransfers = walletTransfers.filter(
+    (entry) => entry.senderId === currentUser.id || entry.recipientId === currentUser.id,
+  )
+
+  function newTransferRequestId() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID()
+    }
+    return `tr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  }
+
+  async function searchTransferRecipients(event) {
+    event?.preventDefault()
+    const query = recipientQuery.trim()
+    if (query.length < 2) {
+      toast.error("Qidirish uchun kamida 2 ta belgi kiriting")
+      return
+    }
+    setRecipientSearching(true)
+    const result = await searchWalletRecipients(query)
+    setRecipientSearching(false)
+    setRecipientSearched(true)
+    if (result.ok) {
+      setRecipientResults(result.recipients || [])
+    } else {
+      setRecipientResults([])
+      toast.error(result.error)
+    }
+  }
+
+  function chooseTransferRecipient(recipient) {
+    setTransferRecipient(recipient)
+    setRecipientResults([])
+    setRecipientSearched(false)
+  }
+
+  function resetTransferRecipient() {
+    setTransferRecipient(null)
+    setTransferForm({ amount: '', note: '', password: '' })
+  }
+
+  async function submitWalletTransfer(event) {
+    event.preventDefault()
+    if (!transferRecipient) {
+      toast.error("Avval qabul qiluvchini tanlang")
+      return
+    }
+    const amount = Number(transferForm.amount)
+    if (!Number.isInteger(amount) || amount < 1000) {
+      toast.error("Minimal o'tkazma 1 000 so'm")
+      return
+    }
+    if (amount > 50000000) {
+      toast.error("Bitta o'tkazma uchun maksimal 50 000 000 so'm")
+      return
+    }
+    if (amount > (currentUser.wallet || 0)) {
+      toast.error("Hamyon balansida yetarli mablag' yo'q")
+      return
+    }
+    if (currentUser.hasPassword && !transferForm.password) {
+      toast.error("O'tkazmani tasdiqlash uchun parolingizni kiriting")
+      return
+    }
+    const note = transferForm.note.trim()
+    const key = `${transferRecipient.id}|${amount}|${note}|${transferForm.password}`
+    if (transferRequestRef.current.key !== key) {
+      transferRequestRef.current = { key, id: newTransferRequestId() }
+    }
+    setTransferring(true)
+    const result = await transferWallet({
+      recipientId: transferRecipient.id,
+      amount,
+      note,
+      password: transferForm.password,
+      requestId: transferRequestRef.current.id,
+    })
+    setTransferring(false)
+    if (result.ok) {
+      toast.success(
+        result.duplicate
+          ? "Bu o'tkazma allaqachon bajarilgan"
+          : `${formatSom(amount)} ${transferRecipient.name} ga o'tkazildi. Komissiya 0 so'm.`,
+      )
+      transferRequestRef.current = { key: '', id: '' }
+      setTransferRecipient(null)
+      setTransferForm({ amount: '', note: '', password: '' })
+      setRecipientQuery('')
+      setRecipientResults([])
+      setRecipientSearched(false)
+    } else {
+      toast.error(result.error)
+    }
+  }
+
+  async function cancelPendingTopup(paymentId) {
+    if (!window.confirm("To'lov so'rovini bekor qilmoqchimisiz? So'rov o'chiriladi.")) return
+    setCancellingPaymentId(paymentId)
+    const result = await cancelPayment(paymentId)
+    setCancellingPaymentId('')
+    if (result.ok) toast.success("To'lov so'rovi bekor qilindi")
+    else toast.error(result.error)
+  }
 
   async function saveProfile(event) {
     event.preventDefault()
@@ -302,7 +435,7 @@ export default function Profile() {
     setWithdrawing(false)
     if (result.ok) {
       toast.success(
-        `Tasdiqlandi. ${formatSom(result.netAmount)} kartangizga o'tkaziladi. Komissiya olinmaydi.`,
+        "So'rov yuborildi. Admin bank o'tkazmasini tasdiqlagach kartangizga o'tkaziladi. Komissiya olinmaydi.",
       )
       setWithdrawForm({ amount: '' })
       setWithdrawPreview(null)
@@ -559,6 +692,247 @@ export default function Profile() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
+                        <Send size={16} className="text-emerald-600" /> Boshqa foydalanuvchiga o'tkazma
+                      </h2>
+                      <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-stone-500">
+                        Hamyondan hamyonga bir zumda o'tkazma. Komissiya 0%. Minimal 1 000 so'm,
+                        bitta o'tkazmada maksimal 50 000 000 so'm, kunlik limit 100 000 000 so'm.
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+                      Komissiya 0%
+                    </span>
+                  </div>
+
+                  {!transferRecipient ? (
+                    <>
+                      <form onSubmit={searchTransferRecipients} className="mt-4 flex flex-col gap-2 sm:flex-row">
+                        <div className="relative flex-1">
+                          <Search
+                            size={15}
+                            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400"
+                          />
+                          <input
+                            value={recipientQuery}
+                            onChange={(event) => setRecipientQuery(event.target.value)}
+                            className="input pl-10"
+                            placeholder="Ism, email yoki telefon raqami"
+                            autoComplete="off"
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn btn-secondary shrink-0"
+                          disabled={recipientSearching}
+                        >
+                          {recipientSearching ? (
+                            <Loader2 size={15} className="animate-spin" />
+                          ) : (
+                            <Search size={15} />
+                          )}
+                          Qidirish
+                        </button>
+                      </form>
+                      {recipientSearched && (
+                        <div className="mt-2">
+                          {recipientResults.length === 0 ? (
+                            <p className="rounded-xl bg-stone-50 p-3 text-[11px] text-stone-500">
+                              Foydalanuvchi topilmadi. Email yoki telefon raqamini to'liqroq kiriting.
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {recipientResults.map((recipient) => (
+                                <button
+                                  key={recipient.id}
+                                  type="button"
+                                  onClick={() => chooseTransferRecipient(recipient)}
+                                  className="flex w-full items-center gap-2.5 rounded-xl border border-stone-100 p-2.5 text-left transition hover:border-emerald-200 hover:bg-emerald-50/40"
+                                >
+                                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-base">
+                                    {recipient.avatar || '🌱'}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[11px] font-black text-emerald-950">
+                                      {recipient.name}
+                                    </span>
+                                    <span className="block truncate text-[9px] text-stone-400">
+                                      {[recipient.email, recipient.phone].filter(Boolean).join(' · ')}
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 text-[10px] font-bold text-emerald-700">Tanlash</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <form onSubmit={submitWalletTransfer} className="mt-4 space-y-3">
+                      <div className="flex items-center gap-2.5 rounded-xl border border-emerald-100 bg-emerald-50/60 p-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-base">
+                          {transferRecipient.avatar || '🌱'}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[11px] font-black text-emerald-950">
+                            {transferRecipient.name}
+                          </p>
+                          <p className="truncate text-[9px] text-stone-500">
+                            {[transferRecipient.email, transferRecipient.phone].filter(Boolean).join(' · ')}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={resetTransferRecipient}
+                          className="rounded-lg p-1.5 text-stone-400 transition hover:bg-white hover:text-stone-700"
+                          aria-label="Qabul qiluvchini o'zgartirish"
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="label">Summa (so'm) *</label>
+                          <input
+                            type="number"
+                            min={1000}
+                            max={50000000}
+                            step={1}
+                            value={transferForm.amount}
+                            onChange={(event) =>
+                              setTransferForm({ ...transferForm, amount: event.target.value })
+                            }
+                            className="input"
+                            placeholder="50000"
+                            required
+                          />
+                        </div>
+                        <div>
+                          <label className="label">Izoh (ixtiyoriy)</label>
+                          <input
+                            value={transferForm.note}
+                            onChange={(event) => setTransferForm({ ...transferForm, note: event.target.value })}
+                            className="input"
+                            maxLength={200}
+                            placeholder="Masalan: mahsulot uchun"
+                          />
+                        </div>
+                      </div>
+                      {currentUser.hasPassword && (
+                        <div>
+                          <label className="label">Parolingiz *</label>
+                          <div className="relative">
+                            <Lock
+                              size={15}
+                              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400"
+                            />
+                            <input
+                              type="password"
+                              value={transferForm.password}
+                              onChange={(event) =>
+                                setTransferForm({ ...transferForm, password: event.target.value })
+                              }
+                              className="input pl-10"
+                              placeholder="Joriy parolingiz"
+                              autoComplete="current-password"
+                              required
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 p-3 text-[10px]">
+                        <span className="text-stone-500">
+                          Komissiya: <span className="font-bold text-emerald-700">0 so'm</span> · Qabul
+                          qiluvchiga to'liq summa tushadi
+                        </span>
+                        <span className="font-bold text-emerald-950">
+                          Balans: {formatSom(currentUser.wallet || 0)}
+                        </span>
+                      </div>
+                      <button type="submit" className="btn btn-primary w-full" disabled={transferring}>
+                        {transferring ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                        {transferring ? "O'tkazilmoqda..." : "O'tkazmani tasdiqlash"}
+                      </button>
+                    </form>
+                  )}
+
+                  {myTransfers.length > 0 && (
+                    <div className="mt-4 border-t border-stone-100 pt-4">
+                      <h3 className="text-xs font-black text-emerald-950">So'nggi o'tkazmalar</h3>
+                      <div className="mt-2 space-y-1.5">
+                        {myTransfers.slice(0, 8).map((entry) => {
+                          const outgoing = entry.senderId === currentUser.id
+                          return (
+                            <div
+                              key={entry.id}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-stone-100 p-2.5"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-[11px] font-bold text-emerald-950">
+                                  {outgoing ? `→ ${entry.recipientName}` : `← ${entry.senderName}`}
+                                </p>
+                                <p className="truncate text-[9px] text-stone-400">
+                                  {outgoing ? 'Yuborildi' : 'Qabul qilindi'}
+                                  {entry.note ? ` · ${entry.note}` : ''} · {formatDateTime(entry.createdAt)}
+                                </p>
+                              </div>
+                              <span
+                                className={`shrink-0 text-[11px] font-black ${
+                                  outgoing ? 'text-rose-600' : 'text-emerald-700'
+                                }`}
+                              >
+                                {outgoing ? '−' : '+'}
+                                {formatSom(entry.amount)}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {myPendingTopups.length > 0 && (
+                  <div className="card p-5">
+                    <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
+                      <Clock size={16} className="text-amber-600" /> Tasdiq kutayotgan to'lovlar
+                    </h2>
+                    <p className="mt-1 text-[11px] leading-relaxed text-stone-500">
+                      Bank o'tkazmasini amalga oshirib, to'lov sahifasidagi kartaga yuboring. Admin
+                      tasdiqlagach summa hamyoningizga tushadi. Bekor qilsangiz so'rov o'chiriladi.
+                    </p>
+                    <div className="mt-3 space-y-1.5">
+                      {myPendingTopups.map((payment) => (
+                        <div
+                          key={payment.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-100 bg-amber-50/50 p-2.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-black text-emerald-950">
+                              {formatSom(payment.amount)} · {PAYMENT_LABELS[payment.provider] || payment.provider}
+                            </p>
+                            <p className="text-[9px] text-stone-400">
+                              {formatDateTime(payment.createdAt)} · To'lov ID: {String(payment.id).slice(0, 8)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => cancelPendingTopup(payment.id)}
+                            disabled={cancellingPaymentId === payment.id}
+                            className="btn btn-secondary btn-sm shrink-0"
+                          >
+                            {cancellingPaymentId === payment.id ? 'Bekor qilinmoqda...' : 'Bekor qilish'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="card p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
                         <CreditCard size={16} className="text-emerald-600" /> To'lov kartasi
                       </h2>
                       <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-stone-500">
@@ -702,7 +1076,8 @@ export default function Profile() {
                       </h2>
                       <p className="mt-1 max-w-xl text-[11px] leading-relaxed text-stone-500">
                         1 so'mdan boshlab yechish mumkin. Bitta so'rovda maksimal 100 000 000 so'm.
-                        So'rov SMS kod bilan tasdiqlanadi va avtomatik qabul qilinadi.
+                        So'rov SMS kod bilan tasdiqlanadi, so'ng admin bank o'tkazmasini amalga oshirib
+                        tasdiqlaydi. Pul yechishda komissiya olinmaydi.
                       </p>
                     </div>
                     <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
@@ -713,6 +1088,12 @@ export default function Profile() {
                   {!currentUser.hasCard && (
                     <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-semibold text-amber-800">
                       Pul yechish uchun avval yuqorida kartani ulang va SMS kod bilan tasdiqlang.
+                    </div>
+                  )}
+                  {currentUser.hasCard && !settings.smsConfigured && (
+                    <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-semibold text-amber-800">
+                      SMS xizmati sozlanmagan. Tasdiqlash kodini faqat haqiqiy SMS orqali olish mumkin,
+                      shuning uchun pul yechish so'rovi hozircha yuborilmaydi. Admin bilan bog'laning.
                     </div>
                   )}
 
@@ -777,14 +1158,14 @@ export default function Profile() {
                       <button
                         type="submit"
                         className="btn btn-primary w-full"
-                        disabled={withdrawing || !currentUser.hasCard}
+                        disabled={withdrawing || !currentUser.hasCard || !settings.smsConfigured}
                       >
                         <ShieldCheck size={15} />
-                        {withdrawing ? 'Tasdiqlanmoqda...' : 'SMS kod bilan tasdiqlash'}
+                        {withdrawing ? 'Yuborilmoqda...' : 'SMS kod olish va so‘rov yuborish'}
                       </button>
                       <p className="mt-2 text-[10px] leading-relaxed text-stone-400">
-                        Tasdiqlash kodi kartaga ulangan telefon raqamiga yuboriladi. To'liq summa
-                        kartangizga o'tkaziladi — pul yechishdan komissiya olinmaydi.
+                        Tasdiqlash kodi kartaga ulangan telefon raqamiga yuboriladi. So'rov admin
+                        tasdig'idan keyin kartangizga o'tkaziladi. Komissiya olinmaydi.
                       </p>
                     </div>
                   </form>
@@ -800,8 +1181,8 @@ export default function Profile() {
                               key={entry.id}
                               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-100 p-2.5"
                             >
-                              <div>
-                                <p className="text-[11px] font-black text-emerald-950">
+                              <div className="min-w-0 flex-1">
+                                <p className="break-words text-[11px] font-black text-emerald-950">
                                   {formatSom(entry.amount)}
                                   {entry.netAmount != null && entry.netAmount !== entry.amount && (
                                     <span className="ml-1 text-[10px] font-semibold text-stone-400">
@@ -809,19 +1190,33 @@ export default function Profile() {
                                     </span>
                                   )}
                                 </p>
-                                <p className="text-[9px] text-stone-400">
+                                <p className="break-words text-[9px] text-stone-400">
                                   •••• {String(entry.cardNumber).slice(-4)} ·{' '}
                                   {Number(entry.commission || 0) > 0
                                     ? `komissiya ${formatSom(entry.commission)}`
                                     : 'komissiyasiz'}{' '}
                                   · {formatDateTime(entry.createdAt)}
                                 </p>
+                                {entry.payoutRef && entry.status === 'approved' && (
+                                  <p className="mt-0.5 break-words text-[9px] font-semibold text-emerald-700">
+                                    Bank o'tkazmasi raqami: {entry.payoutRef}
+                                    {entry.paidAt ? ` · ${formatDateTime(entry.paidAt)}` : ''}
+                                  </p>
+                                )}
                                 {entry.adminNote && (
-                                  <p className="mt-0.5 text-[9px] font-semibold text-rose-500">{entry.adminNote}</p>
+                                  <p
+                                    className={`mt-0.5 break-words text-[9px] font-semibold ${
+                                      entry.status === 'rejected' ? 'text-rose-500' : 'text-stone-500'
+                                    }`}
+                                  >
+                                    {entry.status === 'rejected' ? `Sabab: ${entry.adminNote}` : entry.adminNote}
+                                  </p>
                                 )}
                               </div>
                               <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${status.className}`}>
-                                {entry.autoApproved ? 'Avtomatik tasdiqlangan' : status.label}
+                                {entry.autoApproved && entry.status === 'approved'
+                                  ? 'Avtomatik tasdiqlangan'
+                                  : status.label}
                               </span>
                             </div>
                           )
@@ -841,19 +1236,26 @@ export default function Profile() {
                     <div className="mt-3 space-y-1.5">
                       {myWalletTx.map((entry) => (
                         <div key={entry.id} className="flex items-center justify-between gap-3 rounded-xl border border-stone-100 p-2.5">
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
                             <span
-                              className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-black ${
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-black ${
                                 entry.amount > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'
                               }`}
                             >
                               {entry.amount > 0 ? '+' : '−'}
                             </span>
-                            <div>
-                              <p className="text-[10px] font-bold text-emerald-950">
+                            <div className="min-w-0">
+                              <p className="break-words text-[10px] font-bold text-emerald-950">
                                 {WALLET_LABELS[entry.type] || entry.type}
+                                {entry.status === 'pending'
+                                  ? ' · Kutilmoqda'
+                                  : entry.status === 'cancelled'
+                                    ? ' · Bekor qilingan'
+                                    : ''}
                               </p>
-                              <p className="text-[9px] text-stone-400">{entry.description} · {formatDateTime(entry.createdAt)}</p>
+                              <p className="break-words text-[9px] text-stone-400">
+                                {entry.description} · {formatDateTime(entry.createdAt)}
+                              </p>
                             </div>
                           </div>
                           <span className={`shrink-0 text-[11px] font-black ${entry.amount > 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
@@ -875,11 +1277,18 @@ export default function Profile() {
                     <div className="mt-3 space-y-1.5">
                       {myTransactions.map((entry) => (
                         <div key={entry.id} className="flex items-center justify-between gap-3 rounded-xl border border-stone-100 p-2.5">
-                          <div>
-                            <p className="text-[10px] font-bold text-emerald-950">{entry.description}</p>
-                            <p className="text-[9px] text-stone-400">{formatDateTime(entry.createdAt)}</p>
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-[10px] font-bold text-emerald-950">{entry.description}</p>
+                            <p className="text-[9px] text-stone-400">
+                              {formatDateTime(entry.createdAt)} ·{' '}
+                              {entry.status === 'pending'
+                                ? 'kutilmoqda'
+                                : entry.status === 'cancelled'
+                                  ? 'bekor qilingan'
+                                  : 'bajarilgan'}
+                            </p>
                           </div>
-                          <span className="text-[11px] font-black text-emerald-800">{formatSom(entry.amount)}</span>
+                          <span className="shrink-0 text-[11px] font-black text-emerald-800">{formatSom(entry.amount)}</span>
                         </div>
                       ))}
                     </div>
@@ -1089,7 +1498,7 @@ export default function Profile() {
         title="Pul yechishni tasdiqlash"
         subtitle={
           withdrawPreview
-            ? `${formatSom(withdrawPreview.netAmount)} kartaga o'tkaziladi. Komissiya olinmaydi.`
+            ? `${formatSom(withdrawPreview.netAmount)} uchun so'rov yuboriladi. Admin bank o'tkazmasini tasdiqlagach kartangizga o'tkaziladi. Komissiya olinmaydi.`
             : 'Kartaga ulangan telefon raqamiga kod yuboriladi.'
         }
         confirmLabel="Yechishni tasdiqlash"

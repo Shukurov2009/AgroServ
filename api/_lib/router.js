@@ -39,6 +39,7 @@ import {
   toCard,
   toReview,
   toBatch,
+  toWalletTransfer,
   settingsFromRows,
 } from './serialize.js'
 import {
@@ -117,6 +118,30 @@ function clean(value, max = 500) {
 
 function isEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isUuid(value) {
+  return UUID_RE.test(String(value || ''))
+}
+
+function maskEmailAddress(value) {
+  const [local, domain] = String(value || '').split('@')
+  if (!local || !domain) return ''
+  const visible = local.slice(0, Math.min(2, local.length))
+  const hidden = '•'.repeat(Math.max(3, Math.min(6, local.length - visible.length)))
+  return `${visible}${hidden}@${domain}`
+}
+
+function maskPhoneNumber(value) {
+  const digits = String(value || '').replace(/\D/g, '')
+  if (digits.length < 4) return ''
+  return `+${digits.slice(0, 3)} ••• ••• ${digits.slice(-2)}`
+}
+
+function escapeLike(value) {
+  return String(value || '').replace(/[\\%_]/g, '\\$&')
 }
 
 function planForRow() {
@@ -311,6 +336,7 @@ async function bootstrap(ctx) {
   let promoCodes = []
   let passwordResets = []
   let withdrawals = []
+  let walletTransfers = []
   let courierBatches = []
   let aiCount = 0
 
@@ -323,6 +349,8 @@ async function bootstrap(ctx) {
       applicationsResult,
       aiResult,
       withdrawalsResult,
+      walletTransfersResult,
+      paymentsResult,
       courierBatchesResult,
     ] = await Promise.all([
         admin
@@ -364,6 +392,29 @@ async function bootstrap(ctx) {
             ),
         admin
           ? query(
+              `SELECT t.*, s.name AS sender_name, r.name AS recipient_name FROM wallet_transfers t
+               JOIN users s ON s.id = t.sender_id JOIN users r ON r.id = t.recipient_id
+               ORDER BY t.created_at DESC LIMIT 500`,
+            )
+          : query(
+              `SELECT t.*, s.name AS sender_name, r.name AS recipient_name FROM wallet_transfers t
+               JOIN users s ON s.id = t.sender_id JOIN users r ON r.id = t.recipient_id
+               WHERE t.sender_id = $1 OR t.recipient_id = $1
+               ORDER BY t.created_at DESC LIMIT 200`,
+              [user.id],
+            ),
+        admin
+          ? query(
+              `SELECT p.*, u.name AS user_name FROM payments p JOIN users u ON u.id = p.user_id
+               ORDER BY p.created_at DESC`,
+            )
+          : query(
+              `SELECT p.*, u.name AS user_name FROM payments p JOIN users u ON u.id = p.user_id
+               WHERE p.user_id = $1 ORDER BY p.created_at DESC LIMIT 200`,
+              [user.id],
+            ),
+        admin
+          ? query(
               `SELECT b.*, u.name AS courier_name FROM courier_batches b
                JOIN users u ON u.id = b.courier_id ORDER BY b.created_at DESC`,
             )
@@ -382,24 +433,20 @@ async function bootstrap(ctx) {
     favorites = favoritesResult.rows
     applications = applicationsResult.rows
     withdrawals = withdrawalsResult.rows
+    walletTransfers = walletTransfersResult.rows
+    payments = paymentsResult.rows
     courierBatches = courierBatchesResult.rows
     aiCount = aiResult.rows[0]?.count || 0
 
     if (admin) {
-      const [messagesResult, subscribersResult, paymentsResult, promosResult, resetsResult] =
-        await Promise.all([
-          query('SELECT * FROM messages ORDER BY created_at DESC'),
-          query('SELECT email, created_at FROM subscribers ORDER BY created_at DESC'),
-          query(
-            `SELECT p.*, u.name AS user_name FROM payments p JOIN users u ON u.id = p.user_id
-             ORDER BY p.created_at DESC`,
-          ),
-          query('SELECT * FROM promo_codes ORDER BY code'),
-          query('SELECT * FROM password_resets ORDER BY created_at DESC'),
-        ])
+      const [messagesResult, subscribersResult, promosResult, resetsResult] = await Promise.all([
+        query('SELECT * FROM messages ORDER BY created_at DESC'),
+        query('SELECT email, created_at FROM subscribers ORDER BY created_at DESC'),
+        query('SELECT * FROM promo_codes ORDER BY code'),
+        query('SELECT * FROM password_resets ORDER BY created_at DESC'),
+      ])
       messages = messagesResult.rows
       subscribers = subscribersResult.rows.map((row) => row.email)
-      payments = paymentsResult.rows
       promoCodes = promosResult.rows
       passwordResets = resetsResult.rows
     }
@@ -419,6 +466,10 @@ async function bootstrap(ctx) {
     'withdrawal_commission',
     'delivery_payout',
     'commission_deduction',
+    'commission',
+    'commission_refund',
+    'transfer_in',
+    'transfer_out',
   ])
 
   return {
@@ -435,6 +486,7 @@ async function bootstrap(ctx) {
     orders: orders.map(toOrder),
     transactions: transactions.map(toTransaction),
     withdrawals: withdrawals.map(toWithdrawal),
+    walletTransfers: walletTransfers.map(toWalletTransfer),
     courierBatches: courierBatches.map(toBatch),
     walletTx: transactions
       .filter((row) => walletTypes.has(row.type))
@@ -443,6 +495,7 @@ async function bootstrap(ctx) {
         userId: row.user_id,
         amount: Number(row.amount),
         type: row.type,
+        status: row.status || 'completed',
         description: row.description || '',
         createdAt: new Date(row.created_at).toISOString(),
       })),
@@ -2167,13 +2220,19 @@ async function adminToggleUser(ctx) {
 }
 
 async function adminAdjustWallet(ctx) {
+  if (!isUuid(ctx.params.id)) throw new HttpError(404, 'Foydalanuvchi topilmadi', 'USER_NOT_FOUND')
   const body = await readBody(ctx.req)
   const amount = Math.round(Number(body.amount) || 0)
   if (!amount) throw new HttpError(400, 'Summani kiriting', 'BAD_AMOUNT')
+  if (!Number.isSafeInteger(amount)) throw new HttpError(400, "Summa juda katta", 'BAD_AMOUNT')
   return withTransaction(async (client) => {
     const target = await client.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [ctx.params.id])
     if (!target.rows[0]) throw new HttpError(404, 'Foydalanuvchi topilmadi', 'USER_NOT_FOUND')
-    const next = Math.max(0, Number(target.rows[0].wallet) + amount)
+    const current = Number(target.rows[0].wallet)
+    const next = current + amount
+    if (next < 0) {
+      throw new HttpError(400, "Hamyon balansidan ko'p summa ayirib bo'lmaydi", 'INSUFFICIENT_WALLET')
+    }
     const updated = await client.query('UPDATE users SET wallet = $1, updated_at = now() WHERE id = $2 RETURNING *', [
       next,
       ctx.params.id,
@@ -2181,9 +2240,179 @@ async function adminAdjustWallet(ctx) {
     await client.query(
       `INSERT INTO transactions (user_id, type, amount, balance_after, description, provider, status)
        VALUES ($1,'admin_adjust',$2,$3,$4,'admin','completed')`,
-      [ctx.params.id, amount, next, clean(body.note, 300) || 'Administrator tomonidan hamyon tuzatildi'],
+      [
+        ctx.params.id,
+        next - current,
+        next,
+        clean(body.note, 300) ||
+          (amount > 0
+            ? "Administrator tomonidan hamyon to'ldirildi"
+            : 'Administrator tomonidan hamyon kamaytirildi'),
+      ],
     )
     return { user: toUser(updated.rows[0], { admin: true }) }
+  })
+}
+
+async function searchWalletRecipients(ctx) {
+  const url = new URL(ctx.req.url || '/', 'http://local')
+  const q = clean(url.searchParams.get('q'), 60)
+  if (q.length < 2) return { recipients: [] }
+  rateLimit(`wallet-recipients:${ctx.user.id}`, 60, 60_000)
+  const pattern = `%${escapeLike(q)}%`
+  const digits = q.replace(/\D/g, '')
+  const phonePattern = digits.length >= 3 ? `%${digits}%` : null
+  const { rows } = await query(
+    `SELECT id, name, email, phone, avatar, avatar_url FROM users
+     WHERE id <> $1 AND status = 'active'
+       AND (
+         name ILIKE $2 ESCAPE '\\'
+         OR email ILIKE $2 ESCAPE '\\'
+         OR phone ILIKE $2 ESCAPE '\\'
+         OR ($5::text IS NOT NULL AND regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') LIKE $5 ESCAPE '\\')
+       )
+     ORDER BY
+       CASE
+         WHEN lower(email) = lower($3) THEN 0
+         WHEN name ILIKE $4 ESCAPE '\\' THEN 1
+         ELSE 2
+       END,
+       name ASC
+     LIMIT 10`,
+    [ctx.user.id, pattern, q, `${escapeLike(q)}%`, phonePattern],
+  )
+  return {
+    recipients: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      avatar: row.avatar || '🌱',
+      email: maskEmailAddress(row.email),
+      phone: maskPhoneNumber(row.phone),
+    })),
+  }
+}
+
+async function createWalletTransfer(ctx) {
+  const body = await readBody(ctx.req)
+  rateLimit(`wallet-transfer:${ctx.user.id}`, 20, 10 * 60 * 1000)
+  const recipientId = String(body.recipientId || '').trim()
+  if (!isUuid(recipientId)) {
+    throw new HttpError(400, "Qabul qiluvchini tanlang", 'RECIPIENT_REQUIRED')
+  }
+  if (recipientId === ctx.user.id) {
+    throw new HttpError(400, "O'zingizga pul o'tkaza olmaysiz", 'SELF_TRANSFER')
+  }
+  const rawAmount = Number(body.amount)
+  if (!Number.isFinite(rawAmount) || !Number.isInteger(rawAmount)) {
+    throw new HttpError(400, "Summani to'g'ri kiriting", 'BAD_AMOUNT')
+  }
+  if (rawAmount < 1000) throw new HttpError(400, "Minimal o'tkazma 1 000 so'm", 'MIN_TRANSFER')
+  if (rawAmount > 50_000_000) {
+    throw new HttpError(400, "Bitta o'tkazma uchun maksimal 50 000 000 so'm", 'MAX_TRANSFER')
+  }
+  const note = clean(body.note, 200)
+  const requestId = clean(body.requestId, 80) || randomUUID()
+  const password = String(body.password || '')
+  if (ctx.user.password_hash) {
+    if (!password) {
+      throw new HttpError(400, "O'tkazmani tasdiqlash uchun parolingizni kiriting", 'PASSWORD_REQUIRED')
+    }
+    const valid = await verifyPassword(password, ctx.user.password_hash)
+    if (!valid) throw new HttpError(400, "Parol noto'g'ri", 'BAD_PASSWORD')
+  }
+
+  return withTransaction(async (client) => {
+    const locked = await client.query(
+      'SELECT * FROM users WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+      [[ctx.user.id, recipientId]],
+    )
+    const sender = locked.rows.find((row) => row.id === ctx.user.id)
+    const recipient = locked.rows.find((row) => row.id === recipientId)
+    if (!sender) throw new HttpError(404, 'Foydalanuvchi topilmadi', 'USER_NOT_FOUND')
+
+    const existing = await client.query(
+      `SELECT t.*, s.name AS sender_name, r.name AS recipient_name
+       FROM wallet_transfers t
+       JOIN users s ON s.id = t.sender_id
+       JOIN users r ON r.id = t.recipient_id
+       WHERE t.sender_id = $1 AND t.request_id = $2`,
+      [sender.id, requestId],
+    )
+    if (existing.rows[0]) {
+      return {
+        transfer: toWalletTransfer(existing.rows[0]),
+        wallet: Number(sender.wallet),
+        duplicate: true,
+      }
+    }
+
+    if (!recipient || recipient.status !== 'active') {
+      throw new HttpError(400, "Qabul qiluvchi topilmadi yoki faol emas", 'RECIPIENT_UNAVAILABLE')
+    }
+    if (Number(sender.wallet) < rawAmount) {
+      throw new HttpError(400, "Hamyon balansida yetarli mablag' yo'q", 'INSUFFICIENT_WALLET')
+    }
+
+    const daily = await client.query(
+      `SELECT coalesce(sum(amount), 0)::bigint AS total FROM wallet_transfers
+       WHERE sender_id = $1 AND created_at > now() - interval '24 hours'`,
+      [sender.id],
+    )
+    if (Number(daily.rows[0].total) + rawAmount > 100_000_000) {
+      throw new HttpError(400, "Kunlik o'tkazma limiti (100 000 000 so'm) oshib ketadi", 'DAILY_TRANSFER_LIMIT')
+    }
+
+    const senderUpdate = await client.query(
+      `UPDATE users SET wallet = wallet - $1, updated_at = now()
+       WHERE id = $2 AND wallet >= $1 RETURNING wallet`,
+      [rawAmount, sender.id],
+    )
+    if (!senderUpdate.rows[0]) {
+      throw new HttpError(400, "Hamyon balansida yetarli mablag' yo'q", 'INSUFFICIENT_WALLET')
+    }
+    const recipientUpdate = await client.query(
+      'UPDATE users SET wallet = wallet + $1, updated_at = now() WHERE id = $2 RETURNING wallet',
+      [rawAmount, recipient.id],
+    )
+    const transferResult = await client.query(
+      `INSERT INTO wallet_transfers (sender_id, recipient_id, amount, note, request_id)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [sender.id, recipient.id, rawAmount, note || null, requestId],
+    )
+    const transfer = transferResult.rows[0]
+    const senderWallet = Number(senderUpdate.rows[0].wallet)
+    const recipientWallet = Number(recipientUpdate.rows[0].wallet)
+    await client.query(
+      `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
+       VALUES ($1,'transfer_out',$2,$3,$4,$5,'wallet','completed')`,
+      [
+        sender.id,
+        -rawAmount,
+        senderWallet,
+        `Hamyon o'tkazmasi → ${recipient.name}${note ? ` · ${note}` : ''}`,
+        transfer.id,
+      ],
+    )
+    await client.query(
+      `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
+       VALUES ($1,'transfer_in',$2,$3,$4,$5,'wallet','completed')`,
+      [
+        recipient.id,
+        rawAmount,
+        recipientWallet,
+        `Hamyon o'tkazmasi ← ${sender.name}${note ? ` · ${note}` : ''}`,
+        transfer.id,
+      ],
+    )
+    return {
+      transfer: toWalletTransfer({
+        ...transfer,
+        sender_name: sender.name,
+        recipient_name: recipient.name,
+      }),
+      wallet: senderWallet,
+      duplicate: false,
+    }
   })
 }
 
@@ -2547,11 +2776,14 @@ async function createWithdrawal(ctx) {
     const netAmount = amount
     const id = randomUUID()
 
+    // To'lov kartaga chiqarilishi faqat admin bank o'tkazmasini amalga oshirib,
+    // uning hujjat raqamini kiritgach tasdiqlanadi. So'rov yaratilganda summa
+    // hamyonda vaqtincha ushlab turiladi.
     await client.query(
       `INSERT INTO withdrawals
         (id, user_id, amount, commission, net_amount, phone, card_number, card_holder,
-         status, auto_approved, reviewed_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'approved',true,now())`,
+         status, auto_approved)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',false)`,
       [
         id,
         user.id,
@@ -2574,14 +2806,15 @@ async function createWithdrawal(ctx) {
     }
 
     const balance = Number(updated.rows[0].wallet)
+    const last4 = String(user.card_number).slice(-4)
     await client.query(
       `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
-       VALUES ($1,'withdrawal',$2,$3,$4,$5,'auto','completed')`,
+       VALUES ($1,'withdrawal',$2,$3,$4,$5,'manual','pending')`,
       [
         user.id,
         -amount,
         balance,
-        `Pul yechish · •••• ${String(user.card_number).slice(-4)} · komissiyasiz`,
+        `Pul yechish so'rovi · •••• ${last4} · komissiyasiz · admin tasdig'i kutilmoqda`,
         id,
       ],
     )
@@ -2596,6 +2829,97 @@ async function createWithdrawal(ctx) {
       commission,
       netAmount,
     }
+  })
+}
+
+async function adminApproveWithdrawal(ctx) {
+  if (!isUuid(ctx.params.id)) {
+    throw new HttpError(404, "Pul yechish so'rovi topilmadi", 'WITHDRAWAL_NOT_FOUND')
+  }
+  const body = await readBody(ctx.req)
+  const reference = clean(body.reference, 120)
+  if (!reference) {
+    throw new HttpError(400, "Bank o'tkazmasi raqami yoki chekini kiriting", 'REFERENCE_REQUIRED')
+  }
+  const note = clean(body.note, 300)
+  return withTransaction(async (client) => {
+    const result = await client.query('SELECT * FROM withdrawals WHERE id = $1 FOR UPDATE', [ctx.params.id])
+    const withdrawal = result.rows[0]
+    if (!withdrawal) throw new HttpError(404, "Pul yechish so'rovi topilmadi", 'WITHDRAWAL_NOT_FOUND')
+    if (withdrawal.status !== 'pending') {
+      throw new HttpError(400, "Bu so'rov allaqachon ko'rib chiqilgan", 'WITHDRAWAL_NOT_PENDING')
+    }
+    await client.query(
+      `UPDATE withdrawals
+       SET status = 'approved', payout_ref = $1, paid_at = now(), paid_by = $2,
+           reviewed_by = $2, reviewed_at = now(),
+           admin_note = CASE WHEN $3 <> '' THEN $3 ELSE admin_note END
+       WHERE id = $4`,
+      [reference, ctx.user.id, note, withdrawal.id],
+    )
+    await client.query(
+      `UPDATE transactions SET status = 'completed'
+       WHERE reference = $1 AND type = 'withdrawal' AND status = 'pending'`,
+      [withdrawal.id],
+    )
+    const row = await client.query(
+      'SELECT w.*, u.name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.id = $1',
+      [withdrawal.id],
+    )
+    return { withdrawal: toWithdrawal(row.rows[0]) }
+  })
+}
+
+async function adminRejectWithdrawal(ctx) {
+  if (!isUuid(ctx.params.id)) {
+    throw new HttpError(404, "Pul yechish so'rovi topilmadi", 'WITHDRAWAL_NOT_FOUND')
+  }
+  const body = await readBody(ctx.req)
+  const reason = clean(body.reason, 300)
+  if (!reason) throw new HttpError(400, 'Rad etish sababini kiriting', 'REASON_REQUIRED')
+  return withTransaction(async (client) => {
+    const result = await client.query('SELECT * FROM withdrawals WHERE id = $1 FOR UPDATE', [ctx.params.id])
+    const withdrawal = result.rows[0]
+    if (!withdrawal) throw new HttpError(404, "Pul yechish so'rovi topilmadi", 'WITHDRAWAL_NOT_FOUND')
+    if (withdrawal.status !== 'pending') {
+      throw new HttpError(400, "Bu so'rov allaqachon ko'rib chiqilgan", 'WITHDRAWAL_NOT_PENDING')
+    }
+    const userResult = await client.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [withdrawal.user_id])
+    if (!userResult.rows[0]) throw new HttpError(404, 'Foydalanuvchi topilmadi', 'USER_NOT_FOUND')
+    const refund = Number(withdrawal.amount)
+    const userUpdate = await client.query(
+      'UPDATE users SET wallet = wallet + $1, updated_at = now() WHERE id = $2 RETURNING wallet',
+      [refund, withdrawal.user_id],
+    )
+    const balance = Number(userUpdate.rows[0].wallet)
+    await client.query(
+      `UPDATE transactions SET status = 'cancelled'
+       WHERE reference = $1 AND type = 'withdrawal' AND status = 'pending'`,
+      [withdrawal.id],
+    )
+    await client.query(
+      `INSERT INTO transactions (user_id, type, amount, balance_after, description, reference, provider, status)
+       VALUES ($1,'withdrawal_refund',$2,$3,$4,$5,'wallet','completed')`,
+      [
+        withdrawal.user_id,
+        refund,
+        balance,
+        `Pul yechish rad etildi — hamyonga qaytarildi: ${reason}`,
+        withdrawal.id,
+      ],
+    )
+    await client.query(
+      `UPDATE withdrawals
+       SET status = 'rejected', admin_note = $1, reviewed_by = $2, reviewed_at = now(),
+           paid_at = NULL, payout_ref = NULL
+       WHERE id = $3`,
+      [reason, ctx.user.id, withdrawal.id],
+    )
+    const row = await client.query(
+      'SELECT w.*, u.name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.id = $1',
+      [withdrawal.id],
+    )
+    return { withdrawal: toWithdrawal(row.rows[0]), refunded: refund, wallet: balance }
   })
 }
 
@@ -3028,6 +3352,8 @@ route('POST', '/checkout', checkout)
 route('PATCH', '/orders/:id/status', updateOrderStatus)
 route('POST', '/plans/purchase', plansRemoved)
 route('POST', '/wallet/topup', topUpWallet)
+route('GET', '/wallet/recipients', searchWalletRecipients)
+route('POST', '/wallet/transfer', createWalletTransfer)
 route('POST', '/withdrawals', createWithdrawal)
 route('POST', '/courier/batch/full', courierMarkFull)
 route('POST', '/courier/batch/delivered', courierMarkDelivered)
@@ -3075,6 +3401,8 @@ route('POST', '/admin/courier-batches/:id/pay', adminPayBatch, { admin: true })
 route('POST', '/admin/users/:id/password', adminSetPassword, { admin: true })
 route('POST', '/admin/payments/:id/confirm', confirmPayment, { admin: true })
 route('POST', '/admin/payments/:id/cancel', cancelPayment, { admin: true })
+route('POST', '/admin/withdrawals/:id/approve', adminApproveWithdrawal, { admin: true })
+route('POST', '/admin/withdrawals/:id/reject', adminRejectWithdrawal, { admin: true })
 route('POST', '/admin/password-resets/:id/resolve', resolvePasswordReset, { admin: true })
 route('POST', '/admin/password-resets/:id/reject', rejectPasswordReset, { admin: true })
 route('PATCH', '/messages/:id/read', markMessageRead, { admin: true })

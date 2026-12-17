@@ -288,6 +288,26 @@ ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS net_amount bigint;
 ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS phone text;
 ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS auto_approved boolean NOT NULL DEFAULT false;
 
+-- Admin bank o'tkazmasidan keyin to'langanligini qayd etish.
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS payout_ref text;
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS paid_at timestamptz;
+ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS paid_by uuid REFERENCES users(id) ON DELETE SET NULL;
+
+-- Hamyon ichidagi foydalanuvchilararo o'tkazmalar (komissiyasiz).
+CREATE TABLE IF NOT EXISTS wallet_transfers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sender_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount bigint NOT NULL CHECK (amount > 0),
+  note text,
+  request_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (sender_id, request_id)
+);
+
+CREATE INDEX IF NOT EXISTS wallet_transfers_sender_idx ON wallet_transfers(sender_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS wallet_transfers_recipient_idx ON wallet_transfers(recipient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS wallet_transfers_created_idx ON wallet_transfers(created_at DESC);
 
 CREATE TABLE IF NOT EXISTS payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

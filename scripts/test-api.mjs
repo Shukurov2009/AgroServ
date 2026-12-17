@@ -71,10 +71,12 @@ const password = 'TestParol#2026'
 const adminPassword = process.env.TEST_ADMIN_PASSWORD
 let promoUsesBefore = null
 let adminCookie = null
+let adminId = null
 
 async function deleteTestUsers(ids) {
   if (!ids.length) return
   await query('DELETE FROM transactions WHERE user_id = ANY($1)', [ids])
+  await query('DELETE FROM wallet_transfers WHERE sender_id = ANY($1) OR recipient_id = ANY($1)', [ids])
   await query('DELETE FROM withdrawals WHERE user_id = ANY($1)', [ids])
   await query('DELETE FROM payments WHERE user_id = ANY($1)', [ids])
   await query('DELETE FROM orders WHERE buyer_id = ANY($1) OR seller_id = ANY($1) OR courier_id = ANY($1)', [ids])
@@ -255,6 +257,17 @@ try {
     })
     assert(admin.status === 200 && admin.data.user.role === 'admin', 'admin login ishlaydi', admin)
     adminCookie = admin.cookie
+    adminId = admin.data.user.id
+
+    const overdraw = await call('POST', `/api/admin/users/${buyer.data.user.id}/wallet`, {
+      cookie: adminCookie,
+      body: { amount: -100, note: 'API test overdraft' },
+    })
+    assert(
+      overdraw.status === 400 && overdraw.data.code === 'INSUFFICIENT_WALLET',
+      'admin balansdan ko‘p summa ayira olmaydi',
+      overdraw,
+    )
 
     const adjust = await call('POST', `/api/admin/users/${buyer.data.user.id}/wallet`, {
       cookie: adminCookie,
@@ -682,71 +695,446 @@ try {
     aiOffTopic,
   )
 
-  const cardOtp = await call('POST', '/api/otp/send', {
-    cookie: sellerCookie,
-    body: { purpose: 'card_link', phone: '+998901234567' },
-  })
-  assert(
-    cardOtp.status === 200 && Boolean(cardOtp.data.otpId) && Boolean(cardOtp.data.testCode),
-    'karta ulash uchun SMS kod (test rejimi) beriladi',
-    cardOtp,
+  const publicSettingsNow = (await call('GET', '/api/bootstrap')).data.settings || {}
+
+  // Karta- telefon mosligi faqat real provayder orqali tekshiriladi.
+  if (!publicSettingsNow.cardVerifyConfigured) {
+    const cardOtp = await call('POST', '/api/otp/send', {
+      cookie: sellerCookie,
+      body: { purpose: 'card_link', phone: '+998901234567' },
+    })
+    assert(
+      cardOtp.status === 503 && cardOtp.data.code === 'CARD_VERIFY_NOT_CONFIGURED',
+      "provayder bo'lmasa karta uchun SMS kod yuborilmaydi",
+      cardOtp,
+    )
+    assert(
+      !('testCode' in cardOtp.data) && !/\b\d{6}\b/.test(JSON.stringify(cardOtp.data)),
+      'OTP javobida tasdiqlash kodi qaytmaydi',
+      cardOtp.data,
+    )
+
+    const cardBlocked = await call('POST', '/api/profile/card', {
+      cookie: sellerCookie,
+      body: {
+        cardNumber: '8600123456789012',
+        cardHolder: 'Test Sotuvchi',
+        phone: '+998901234567',
+        otpId: randomUUID(),
+        code: '000000',
+      },
+    })
+    assert(
+      cardBlocked.status === 503 && cardBlocked.data.code === 'CARD_VERIFY_NOT_CONFIGURED',
+      "provaydersiz karta ulanmaydi",
+      cardBlocked,
+    )
+  } else {
+    console.log('- Karta tekshiruv provayderi sozlangan, bloklash testi o‘tkazib yuborildi')
+  }
+
+  const sellerRow = await query('SELECT id FROM users WHERE email = $1', [sellerEmail])
+  const workerRow = await query('SELECT id FROM users WHERE email = $1', [workerEmail])
+  const sellerId = sellerRow.rows[0].id
+  const workerId = workerRow.rows[0].id
+
+  // Test uchun karta allaqachon ulangan holatga keltiramiz (real oqimda buni
+  // faqat provayder + SMS kod tasdiqlaydi). Pul yechish mantiqini tekshiramiz.
+  await query(
+    `UPDATE users
+     SET card_number = '8600123456789012', card_holder = 'Test Sotuvchi',
+         card_phone = '+998901234567', card_linked_at = now()
+     WHERE id = $1`,
+    [sellerId],
   )
 
-  const badCardOtp = await call('POST', '/api/profile/card', {
+  async function insertKnownOtp(userId, purpose, code) {
+    const hash = createHash('sha256').update(`${userId}:${purpose}:${code}`).digest('hex')
+    const { rows } = await query(
+      `INSERT INTO otp_codes (user_id, purpose, phone, code_hash, expires_at)
+       VALUES ($1, $2, $3, $4, now() + interval '5 minutes') RETURNING id`,
+      [userId, purpose, '+998901234567', hash],
+    )
+    return rows[0].id
+  }
+
+  if (!publicSettingsNow.smsConfigured) {
+    const smsBlocked = await call('POST', '/api/otp/send', {
+      cookie: sellerCookie,
+      body: { purpose: 'withdrawal' },
+    })
+    assert(
+      smsBlocked.status === 503 && smsBlocked.data.code === 'SMS_NOT_CONFIGURED',
+      "SMS sozlanmagan bo'lsa pul yechish kodi yuborilmaydi",
+      smsBlocked,
+    )
+    assert(
+      !('testCode' in smsBlocked.data) && !/\b\d{6}\b/.test(JSON.stringify(smsBlocked.data)),
+      'SMS javobida kod qaytmaydi',
+      smsBlocked.data,
+    )
+  } else {
+    console.log('- SMS sozlangan, SMS_NOT_CONFIGURED testi o‘tkazib yuborildi')
+  }
+
+  // --- Hamyondan hamyonga o'tkazmalar ---
+  const workerPhoneUpdate = await call('PATCH', '/api/profile', {
+    cookie: workerCookie,
+    body: { phone: '+998901112233' },
+  })
+  assert(workerPhoneUpdate.status === 200, 'ishchi telefoni saqlandi', workerPhoneUpdate)
+
+  const recipientSearch = await call(
+    'GET',
+    `/api/wallet/recipients?q=${encodeURIComponent(workerEmail)}`,
+    { cookie: sellerCookie },
+  )
+  const foundWorker = recipientSearch.data?.recipients?.find((entry) => entry.id === workerId)
+  assert(
+    recipientSearch.status === 200 && Boolean(foundWorker),
+    'hamyon qabul qiluvchisi qidiruvda topiladi',
+    recipientSearch,
+  )
+  assert(
+    foundWorker.email.includes('•') && !JSON.stringify(recipientSearch.data).includes(workerEmail),
+    "qidiruv natijasida email to'liq ko'rsatilmaydi",
+    foundWorker,
+  )
+  const phoneSearch = await call('GET', '/api/wallet/recipients?q=901112233', {
+    cookie: sellerCookie,
+  })
+  const foundByPhone = phoneSearch.data?.recipients?.find((entry) => entry.id === workerId)
+  assert(
+    phoneSearch.status === 200 &&
+      Boolean(foundByPhone) &&
+      !JSON.stringify(phoneSearch.data).includes('901112233'),
+    'telefon raqami bo‘yicha qidiruv va niqoblash ishlaydi',
+    phoneSearch,
+  )
+  const selfSearch = await call(
+    'GET',
+    `/api/wallet/recipients?q=${encodeURIComponent(sellerEmail)}`,
+    { cookie: sellerCookie },
+  )
+  assert(
+    !selfSearch.data.recipients.some((entry) => entry.id === sellerId),
+    "o'zini qabul qiluvchi sifatida topmaydi",
+    selfSearch,
+  )
+  const anonSearch = await call('GET', '/api/wallet/recipients?q=test')
+  assert(anonSearch.status === 401, 'qidiruv tizimga kirishni talab qiladi', anonSearch)
+  const shortSearch = await call('GET', '/api/wallet/recipients?q=t', { cookie: sellerCookie })
+  assert(
+    shortSearch.status === 200 && shortSearch.data.recipients.length === 0,
+    'juda qisqa qidiruv natija qaytarmaydi',
+    shortSearch,
+  )
+
+  const sellerBeforeTransfer = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+  const workerBeforeTransfer = await call('GET', '/api/bootstrap', { cookie: workerCookie })
+  const sellerWalletBefore = sellerBeforeTransfer.data.currentUser.wallet
+  const workerWalletBefore = workerBeforeTransfer.data.currentUser.wallet
+  assert(sellerWalletBefore >= 1000, "sotuvchida o'tkazma uchun balans bor", sellerWalletBefore)
+
+  const selfTransfer = await call('POST', '/api/wallet/transfer', {
+    cookie: sellerCookie,
+    body: { recipientId: sellerId, amount: 1000, password },
+  })
+  assert(
+    selfTransfer.status === 400 && selfTransfer.data.code === 'SELF_TRANSFER',
+    "o'ziga pul o'tkaza olmaydi",
+    selfTransfer,
+  )
+  const minTransfer = await call('POST', '/api/wallet/transfer', {
+    cookie: sellerCookie,
+    body: { recipientId: workerId, amount: 999, password },
+  })
+  assert(
+    minTransfer.status === 400 && minTransfer.data.code === 'MIN_TRANSFER',
+    "minimal o'tkazma 1000 so'm",
+    minTransfer,
+  )
+  const maxTransfer = await call('POST', '/api/wallet/transfer', {
+    cookie: sellerCookie,
+    body: { recipientId: workerId, amount: 50000001, password },
+  })
+  assert(
+    maxTransfer.status === 400 && maxTransfer.data.code === 'MAX_TRANSFER',
+    "bitta o'tkazma maksimal 50 mln so'm",
+    maxTransfer,
+  )
+  const fractionalTransfer = await call('POST', '/api/wallet/transfer', {
+    cookie: sellerCookie,
+    body: { recipientId: workerId, amount: 1000.5, password },
+  })
+  assert(
+    fractionalTransfer.status === 400 && fractionalTransfer.data.code === 'BAD_AMOUNT',
+    "kasr summa bilan o'tkazib bo'lmaydi",
+    fractionalTransfer,
+  )
+  const missingPassword = await call('POST', '/api/wallet/transfer', {
+    cookie: sellerCookie,
+    body: { recipientId: workerId, amount: 1000 },
+  })
+  assert(
+    missingPassword.status === 400 && missingPassword.data.code === 'PASSWORD_REQUIRED',
+    "parolsiz o'tkazib bo'lmaydi",
+    missingPassword,
+  )
+  const transferWrongPassword = await call('POST', '/api/wallet/transfer', {
+    cookie: sellerCookie,
+    body: { recipientId: workerId, amount: 1000, password: 'NotogriParol#1' },
+  })
+  assert(
+    transferWrongPassword.status === 400 && transferWrongPassword.data.code === 'BAD_PASSWORD',
+    "noto'g'ri parol bilan o'tkazib bo'lmaydi",
+    transferWrongPassword,
+  )
+  const missingRecipient = await call('POST', '/api/wallet/transfer', {
+    cookie: sellerCookie,
+    body: { recipientId: randomUUID(), amount: 1000, password },
+  })
+  assert(
+    missingRecipient.status === 400 && missingRecipient.data.code === 'RECIPIENT_UNAVAILABLE',
+    "mavjud bo'lmagan qabul qiluvchiga o'tkazib bo'lmaydi",
+    missingRecipient,
+  )
+  if (sellerWalletBefore < 50_000_000) {
+    const insufficientTransfer = await call('POST', '/api/wallet/transfer', {
+      cookie: sellerCookie,
+      body: { recipientId: workerId, amount: sellerWalletBefore + 1, password },
+    })
+    assert(
+      insufficientTransfer.status === 400 && insufficientTransfer.data.code === 'INSUFFICIENT_WALLET',
+      "balansdan ko'p o'tkazib bo'lmaydi",
+      insufficientTransfer,
+    )
+  }
+
+  const transferRequestId = randomUUID()
+  const transfer = await call('POST', '/api/wallet/transfer', {
     cookie: sellerCookie,
     body: {
-      cardNumber: '8600123456789012',
-      cardHolder: 'Test Sotuvchi',
-      phone: '+998901234567',
-      otpId: cardOtp.data.otpId,
-      code: '000000',
+      recipientId: workerId,
+      amount: 5000,
+      note: 'API test o‘tkazma',
+      password,
+      requestId: transferRequestId,
     },
   })
   assert(
-    badCardOtp.status === 400 && badCardOtp.data.code === 'OTP_INVALID',
-    "noto'g'ri SMS kod bilan karta ulanmaydi",
-    badCardOtp,
+    transfer.status === 200 &&
+      transfer.data.duplicate === false &&
+      transfer.data.transfer.amount === 5000 &&
+      transfer.data.transfer.senderId === sellerId &&
+      transfer.data.transfer.recipientId === workerId &&
+      transfer.data.wallet === sellerWalletBefore - 5000,
+    "hamyondan hamyonga o'tkazma 0% komissiya bilan bajariladi",
+    transfer,
+  )
+  const sellerAfterTransfer = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+  const workerAfterTransfer = await call('GET', '/api/bootstrap', { cookie: workerCookie })
+  assert(
+    sellerAfterTransfer.data.currentUser.wallet === sellerWalletBefore - 5000 &&
+      workerAfterTransfer.data.currentUser.wallet === workerWalletBefore + 5000,
+    "o'tkazmada yuboruvchi va qabul qiluvchi balansi to'g'ri o'zgaradi",
+    {
+      seller: sellerAfterTransfer.data.currentUser.wallet,
+      worker: workerAfterTransfer.data.currentUser.wallet,
+    },
+  )
+  const transferTx = await query(
+    "SELECT type, amount, status, provider FROM transactions WHERE reference = $1 ORDER BY type",
+    [transfer.data.transfer.id],
+  )
+  assert(
+    transferTx.rows.length === 2 &&
+      transferTx.rows.some(
+        (row) => row.type === 'transfer_in' && Number(row.amount) === 5000 && row.status === 'completed',
+      ) &&
+      transferTx.rows.some(
+        (row) => row.type === 'transfer_out' && Number(row.amount) === -5000 && row.status === 'completed',
+      ),
+    "o'tkazma ikki tomonlama tranzaksiya bo'lib yoziladi",
+    transferTx.rows,
+  )
+  assert(
+    sellerAfterTransfer.data.walletTransfers.some((entry) => entry.id === transfer.data.transfer.id) &&
+      workerAfterTransfer.data.walletTransfers.some((entry) => entry.id === transfer.data.transfer.id),
+    'o‘tkazmalar tarixi foydalanuvchi bootstrapida qaytadi',
+    sellerAfterTransfer.data.walletTransfers,
   )
 
-  const linkCard = await call('POST', '/api/profile/card', {
+  const replayTransfer = await call('POST', '/api/wallet/transfer', {
     cookie: sellerCookie,
     body: {
-      cardNumber: '8600123456789012',
-      cardHolder: 'Test Sotuvchi',
-      phone: '+998901234567',
-      otpId: cardOtp.data.otpId,
-      code: cardOtp.data.testCode,
+      recipientId: workerId,
+      amount: 5000,
+      note: 'API test o‘tkazma',
+      password,
+      requestId: transferRequestId,
     },
   })
   assert(
-    linkCard.status === 200 && linkCard.data.user.hasCard,
-    'karta SMS kod bilan ulanadi',
-    linkCard,
+    replayTransfer.status === 200 &&
+      replayTransfer.data.duplicate === true &&
+      replayTransfer.data.transfer.id === transfer.data.transfer.id,
+    'bir xil requestId bilan takroriy so‘rov ikki marta pul o‘tkazmaydi',
+    replayTransfer,
+  )
+  const replayRows = await query(
+    'SELECT count(*)::int AS count FROM wallet_transfers WHERE sender_id = $1 AND request_id = $2',
+    [sellerId, transferRequestId],
+  )
+  const sellerAfterReplay = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+  assert(
+    replayRows.rows[0].count === 1 &&
+      sellerAfterReplay.data.currentUser.wallet === sellerWalletBefore - 5000,
+    'idempotent takrorlash balans va yozuvni o‘zgartirmaydi',
+    { count: replayRows.rows[0].count, wallet: sellerAfterReplay.data.currentUser.wallet },
   )
 
-  const cardWithoutOtp = await call('POST', '/api/profile/card', {
+  const limitRequestId = `limit-${randomUUID()}`
+  await query(
+    `INSERT INTO wallet_transfers (sender_id, recipient_id, amount, note, request_id)
+     VALUES ($1, $2, 99999500, 'kunlik limit testi', $3)`,
+    [sellerId, workerId, limitRequestId],
+  )
+  const dailyLimit = await call('POST', '/api/wallet/transfer', {
     cookie: sellerCookie,
-    body: { cardNumber: '8600123456789999', cardHolder: 'Test Sotuvchi', phone: '+998901234567' },
+    body: { recipientId: workerId, amount: 1000, password, requestId: randomUUID() },
   })
   assert(
-    cardWithoutOtp.status === 400 && cardWithoutOtp.data.code === 'OTP_REQUIRED',
-    "OTP siz kartani o'zgartirib bo'lmaydi",
-    cardWithoutOtp,
+    dailyLimit.status === 400 && dailyLimit.data.code === 'DAILY_TRANSFER_LIMIT',
+    "24 soatlik 100 mln o'tkazma limiti ishlaydi",
+    dailyLimit,
   )
+  await query('DELETE FROM wallet_transfers WHERE request_id = $1', [limitRequestId])
 
-  const sellerWalletBefore = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
-  const walletBefore = sellerWalletBefore.data.currentUser.wallet
-  assert(walletBefore > 1000, 'sotuvchida yechish uchun balans bor', walletBefore)
-
-  const withdrawOtp = await call('POST', '/api/otp/send', {
-    cookie: sellerCookie,
-    body: { purpose: 'withdrawal' },
+  // --- Hamyon to'ldirish: foydalanuvchi bekor qilishi va admin tasdig'i ---
+  const smallTopup = await call('POST', '/api/wallet/topup', {
+    cookie: workerCookie,
+    body: { amount: 5000, method: 'manual' },
   })
   assert(
-    withdrawOtp.status === 200 && Boolean(withdrawOtp.data.testCode),
-    'pul yechish uchun kartaga ulangan raqamga kod yuboriladi',
-    withdrawOtp,
+    smallTopup.status === 400 && smallTopup.data.code === 'MIN_TOPUP',
+    "minimal to'ldirish 10 000 so'm",
+    smallTopup,
   )
+  const topupOne = await call('POST', '/api/wallet/topup', {
+    cookie: workerCookie,
+    body: { amount: 25000, method: 'manual' },
+  })
+  assert(
+    topupOne.status === 200 &&
+      topupOne.data.payment.status === 'pending' &&
+      topupOne.data.payment.purpose === 'wallet_topup' &&
+      topupOne.data.payment.provider === 'manual',
+    "qo'lda hamyon to'ldirish so'rovi pending yaratiladi",
+    topupOne,
+  )
+  const workerWithPending = await call('GET', '/api/bootstrap', { cookie: workerCookie })
+  assert(
+    workerWithPending.data.payments.some(
+      (payment) => payment.id === topupOne.data.payment.id && payment.status === 'pending',
+    ) &&
+      workerWithPending.data.currentUser.wallet === workerWalletBefore + 5000,
+    "to'lov tasdiqlanmaguncha hamyon balansi oshmaydi",
+    workerWithPending.data.payments,
+  )
+  const cancelForeign = await call('POST', `/api/payments/${topupOne.data.payment.id}/cancel`, {
+    cookie: sellerCookie,
+    body: {},
+  })
+  assert(cancelForeign.status === 404, "birovning to'lov so'rovini bekor qilib bo'lmaydi", cancelForeign)
+  const cancelTopup = await call('POST', `/api/payments/${topupOne.data.payment.id}/cancel`, {
+    cookie: workerCookie,
+    body: {},
+  })
+  assert(
+    cancelTopup.status === 200 && cancelTopup.data.cancelled,
+    "foydalanuvchi to'ldirish so'rovini bekor qiladi",
+    cancelTopup,
+  )
+  const workerAfterCancelTopup = await call('GET', '/api/bootstrap', { cookie: workerCookie })
+  assert(
+    workerAfterCancelTopup.data.payments.find((payment) => payment.id === topupOne.data.payment.id)?.status ===
+      'cancelled',
+    "bekor qilingan to'ldirish cancelled holatida",
+    workerAfterCancelTopup.data.payments,
+  )
+
+  const topupTwo = await call('POST', '/api/wallet/topup', {
+    cookie: workerCookie,
+    body: { amount: 30000, method: 'manual' },
+  })
+  assert(
+    topupTwo.status === 200 && topupTwo.data.payment.status === 'pending',
+    "ikkinchi to'ldirish so'rovi yaratildi",
+    topupTwo,
+  )
+  if (adminCookie) {
+    const workerBeforeConfirm = await call('GET', '/api/bootstrap', { cookie: workerCookie })
+    const walletBeforeTopupConfirm = workerBeforeConfirm.data.currentUser.wallet
+    const confirmTopup = await call('POST', `/api/admin/payments/${topupTwo.data.payment.id}/confirm`, {
+      cookie: adminCookie,
+      body: {},
+    })
+    assert(
+      confirmTopup.status === 200 &&
+        confirmTopup.data.payment.status === 'paid' &&
+        confirmTopup.data.payment.purpose === 'wallet_topup',
+      'admin hamyon to‘ldirishni tasdiqlaydi',
+      confirmTopup,
+    )
+    const workerAfterTopupConfirm = await call('GET', '/api/bootstrap', { cookie: workerCookie })
+    assert(
+      workerAfterTopupConfirm.data.currentUser.wallet === walletBeforeTopupConfirm + 30000,
+      'tasdiqlangach summa hamyonga tushadi',
+      {
+        before: walletBeforeTopupConfirm,
+        after: workerAfterTopupConfirm.data.currentUser.wallet,
+      },
+    )
+    const doubleConfirmTopup = await call('POST', `/api/admin/payments/${topupTwo.data.payment.id}/confirm`, {
+      cookie: adminCookie,
+      body: {},
+    })
+    const workerAfterDoubleConfirm = await call('GET', '/api/bootstrap', { cookie: workerCookie })
+    assert(
+      doubleConfirmTopup.status === 200 &&
+        workerAfterDoubleConfirm.data.currentUser.wallet === walletBeforeTopupConfirm + 30000,
+      'to‘langan to‘lovni qayta tasdiqlash balansni ikki marta oshirmaydi',
+      doubleConfirmTopup,
+    )
+    const cancelPaidTopup = await call('POST', `/api/payments/${topupTwo.data.payment.id}/cancel`, {
+      cookie: workerCookie,
+      body: {},
+    })
+    assert(
+      cancelPaidTopup.status === 400 && cancelPaidTopup.data.code === 'BAD_STATUS',
+      "to'langan to'lovni bekor qilib bo'lmaydi",
+      cancelPaidTopup,
+    )
+    const topupTxRows = await query(
+      "SELECT amount, status FROM transactions WHERE type = 'topup' AND reference = $1",
+      [topupTwo.data.payment.id],
+    )
+    assert(
+      topupTxRows.rows.length === 1 &&
+        Number(topupTxRows.rows[0].amount) === 30000 &&
+        topupTxRows.rows[0].status === 'completed',
+      "hamyon to'ldirish tranzaksiyasi yoziladi",
+      topupTxRows.rows,
+    )
+  } else {
+    console.log('- TEST_ADMIN_PASSWORD berilmagan, to‘ldirishni tasdiqlash testi o‘tkazib yuborildi')
+  }
+
+  // --- Pul yechish: pending -> admin tasdig'i yoki rad etish + refund ---
+  const sellerWalletBeforeWithdrawals = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+  const walletBeforeWithdraw = sellerWalletBeforeWithdrawals.data.currentUser.wallet
+  assert(walletBeforeWithdraw > 1000, 'sotuvchida yechish uchun balans bor', walletBeforeWithdraw)
 
   const withdrawNoOtp = await call('POST', '/api/withdrawals', {
     cookie: sellerCookie,
@@ -758,39 +1146,51 @@ try {
     withdrawNoOtp,
   )
 
+  const withdrawOtpId = await insertKnownOtp(sellerId, 'withdrawal', '246810')
+  const withdrawBadOtp = await call('POST', '/api/withdrawals', {
+    cookie: sellerCookie,
+    body: { amount: 1000, otpId: withdrawOtpId, code: '000000' },
+  })
+  assert(
+    withdrawBadOtp.status === 400 && withdrawBadOtp.data.code === 'OTP_INVALID',
+    "noto'g'ri SMS kod bilan pul yechib bo'lmaydi",
+    withdrawBadOtp,
+  )
   const withdrawOne = await call('POST', '/api/withdrawals', {
     cookie: sellerCookie,
-    body: { amount: 1000, otpId: withdrawOtp.data.otpId, code: withdrawOtp.data.testCode },
+    body: { amount: 1000, otpId: withdrawOtpId, code: '246810' },
   })
   assert(
     withdrawOne.status === 200 &&
-      withdrawOne.data.withdrawal.status === 'approved' &&
-      withdrawOne.data.withdrawal.autoApproved,
-    "pul yechish admin tasdig'isiz avtomatik tasdiqlanadi",
+      withdrawOne.data.withdrawal.status === 'pending' &&
+      withdrawOne.data.withdrawal.autoApproved === false,
+    "pul yechish so'rovi admin tasdig'ini kutadi",
     withdrawOne,
   )
   assert(
-    withdrawOne.data.withdrawal.commission === 50 &&
-      withdrawOne.data.withdrawal.netAmount === 950,
-    '5% komissiya va net summa to‘g‘ri hisoblanadi',
-    withdrawOne.data.withdrawal,
-  )
-  assert(
-    withdrawOne.data.wallet === walletBefore - 1000,
-    'yechish summasi hamyondan ushlanadi',
+    withdrawOne.data.withdrawal.commission === 0 &&
+      withdrawOne.data.withdrawal.netAmount === 1000 &&
+      withdrawOne.data.wallet === walletBeforeWithdraw - 1000,
+    'pul yechishda komissiya 0% va summa hamyonda ushlanadi',
     withdrawOne,
   )
-
+  const withdrawTx = await query(
+    "SELECT amount, status, provider FROM transactions WHERE type = 'withdrawal' AND reference = $1",
+    [withdrawOne.data.withdrawal.id],
+  )
+  assert(
+    withdrawTx.rows.length === 1 &&
+      Number(withdrawTx.rows[0].amount) === -1000 &&
+      withdrawTx.rows[0].status === 'pending' &&
+      withdrawTx.rows[0].provider === 'manual',
+    'yechish tranzaksiyasi pending holatda yoziladi',
+    withdrawTx.rows,
+  )
   const commissionTx = await query(
     "SELECT * FROM transactions WHERE type = 'withdrawal_commission' AND reference = $1",
     [withdrawOne.data.withdrawal.id],
   )
-  assert(
-    commissionTx.rows.length === 1 && Number(commissionTx.rows[0].amount) === 50,
-    "5% komissiya admin hamyoniga tranzaksiya bo'lib yoziladi",
-    commissionTx.rows,
-  )
-
+  assert(commissionTx.rows.length === 0, 'pul yechishdan komissiya olinmaydi', commissionTx.rows)
   const tooBig = await call('POST', '/api/withdrawals', {
     cookie: sellerCookie,
     body: { amount: 100000001 },
@@ -801,16 +1201,168 @@ try {
     tooBig,
   )
 
-  const oldApprove = await call(
-    'POST',
-    `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/approve`,
-    { cookie: adminCookie || '', body: {} },
-  )
-  assert(
-    [401, 403, 404].includes(oldApprove.status),
-    'eski admin tasdiqlash endpointi olib tashlangan',
-    oldApprove,
-  )
+  const anonApprove = await call('POST', `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/approve`, {
+    body: { reference: 'TEST-REF' },
+  })
+  assert(anonApprove.status === 401, 'admin tasdig‘i tizimga kirishni talab qiladi', anonApprove)
+  const nonAdminApprove = await call('POST', `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/approve`, {
+    cookie: sellerCookie,
+    body: { reference: 'TEST-REF' },
+  })
+  assert(nonAdminApprove.status === 403, 'oddiy foydalanuvchi yechishni tasdiqlay olmaydi', nonAdminApprove)
+  const nonAdminReject = await call('POST', `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/reject`, {
+    cookie: sellerCookie,
+    body: { reason: 'test' },
+  })
+  assert(nonAdminReject.status === 403, 'oddiy foydalanuvchi yechishni rad eta olmaydi', nonAdminReject)
+
+  if (adminCookie) {
+    const approveNoRef = await call('POST', `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/approve`, {
+      cookie: adminCookie,
+      body: {},
+    })
+    assert(
+      approveNoRef.status === 400 && approveNoRef.data.code === 'REFERENCE_REQUIRED',
+      "bank o'tkazmasi raqamisiz tasdiqlab bo'lmaydi",
+      approveNoRef,
+    )
+    const approveMissing = await call('POST', `/api/admin/withdrawals/${randomUUID()}/approve`, {
+      cookie: adminCookie,
+      body: { reference: 'TEST-REF' },
+    })
+    assert(approveMissing.status === 404, "mavjud bo'lmagan yechish so'rovi tasdiqlanmaydi", approveMissing)
+    const payoutRef = `BANK-${suffix}-0001`
+    const approveWithdraw = await call('POST', `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/approve`, {
+      cookie: adminCookie,
+      body: { reference: payoutRef, note: 'Bank o‘tkazmasi bajarildi' },
+    })
+    assert(
+      approveWithdraw.status === 200 &&
+        approveWithdraw.data.withdrawal.status === 'approved' &&
+        approveWithdraw.data.withdrawal.payoutRef === payoutRef &&
+        approveWithdraw.data.withdrawal.paidBy === adminId &&
+        Boolean(approveWithdraw.data.withdrawal.paidAt),
+      "admin bank o'tkazmasi raqami bilan yechishni tasdiqlaydi",
+      approveWithdraw,
+    )
+    const approvedWithdrawTx = await query(
+      "SELECT status FROM transactions WHERE type = 'withdrawal' AND reference = $1",
+      [withdrawOne.data.withdrawal.id],
+    )
+    assert(
+      approvedWithdrawTx.rows[0]?.status === 'completed',
+      "tasdiqlangach yechish tranzaksiyasi completed bo'ladi",
+      approvedWithdrawTx.rows,
+    )
+    const approveAgain = await call('POST', `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/approve`, {
+      cookie: adminCookie,
+      body: { reference: 'BANK-SECOND' },
+    })
+    assert(
+      approveAgain.status === 400 && approveAgain.data.code === 'WITHDRAWAL_NOT_PENDING',
+      "tasdiqlangan so'rovni qayta tasdiqlab bo'lmaydi",
+      approveAgain,
+    )
+    const rejectApproved = await call('POST', `/api/admin/withdrawals/${withdrawOne.data.withdrawal.id}/reject`, {
+      cookie: adminCookie,
+      body: { reason: 'test' },
+    })
+    assert(
+      rejectApproved.status === 400 && rejectApproved.data.code === 'WITHDRAWAL_NOT_PENDING',
+      "tasdiqlangan so'rovni rad etib bo'lmaydi",
+      rejectApproved,
+    )
+
+    const sellerBeforeSecondWithdraw = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+    const walletBeforeRejectWithdraw = sellerBeforeSecondWithdraw.data.currentUser.wallet
+    const rejectOtpId = await insertKnownOtp(sellerId, 'withdrawal', '135790')
+    const withdrawTwo = await call('POST', '/api/withdrawals', {
+      cookie: sellerCookie,
+      body: { amount: 500, otpId: rejectOtpId, code: '135790' },
+    })
+    assert(
+      withdrawTwo.status === 200 &&
+        withdrawTwo.data.withdrawal.status === 'pending' &&
+        withdrawTwo.data.wallet === walletBeforeRejectWithdraw - 500,
+      "ikkinchi yechish so'rovi yaratildi",
+      withdrawTwo,
+    )
+    const rejectNoReason = await call('POST', `/api/admin/withdrawals/${withdrawTwo.data.withdrawal.id}/reject`, {
+      cookie: adminCookie,
+      body: {},
+    })
+    assert(
+      rejectNoReason.status === 400 && rejectNoReason.data.code === 'REASON_REQUIRED',
+      "rad etish sababisiz rad etib bo'lmaydi",
+      rejectNoReason,
+    )
+    const rejectReason = 'Karta egasi ma’lumotlari mos emas'
+    const rejectWithdraw = await call('POST', `/api/admin/withdrawals/${withdrawTwo.data.withdrawal.id}/reject`, {
+      cookie: adminCookie,
+      body: { reason: rejectReason },
+    })
+    assert(
+      rejectWithdraw.status === 200 &&
+        rejectWithdraw.data.withdrawal.status === 'rejected' &&
+        rejectWithdraw.data.refunded === 500 &&
+        rejectWithdraw.data.wallet === walletBeforeRejectWithdraw,
+      "rad etilganda summa hamyonga qaytariladi",
+      rejectWithdraw,
+    )
+    const sellerAfterReject = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+    assert(
+      sellerAfterReject.data.currentUser.wallet === walletBeforeRejectWithdraw,
+      'rad etishdan keyin hamyon balansi tiklanadi',
+      sellerAfterReject.data.currentUser.wallet,
+    )
+    const rejectedTxRows = await query(
+      'SELECT type, amount, status FROM transactions WHERE reference = $1 ORDER BY created_at',
+      [withdrawTwo.data.withdrawal.id],
+    )
+    assert(
+      rejectedTxRows.rows.some((row) => row.type === 'withdrawal' && row.status === 'cancelled') &&
+        rejectedTxRows.rows.some(
+          (row) =>
+            row.type === 'withdrawal_refund' &&
+            Number(row.amount) === 500 &&
+            row.status === 'completed',
+        ),
+      'rad etishda asl tranzaksiya bekor qilinib, refund yoziladi',
+      rejectedTxRows.rows,
+    )
+    const rejectAgain = await call('POST', `/api/admin/withdrawals/${withdrawTwo.data.withdrawal.id}/reject`, {
+      cookie: adminCookie,
+      body: { reason: 'yana' },
+    })
+    assert(
+      rejectAgain.status === 400 && rejectAgain.data.code === 'WITHDRAWAL_NOT_PENDING',
+      "rad etilgan so'rovni qayta rad etib bo'lmaydi",
+      rejectAgain,
+    )
+    const sellerBootstrapFinal = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+    assert(
+      sellerBootstrapFinal.data.withdrawals.find((entry) => entry.id === withdrawOne.data.withdrawal.id)
+        ?.payoutRef === payoutRef &&
+        sellerBootstrapFinal.data.withdrawals.find((entry) => entry.id === withdrawTwo.data.withdrawal.id)
+          ?.adminNote === rejectReason,
+      'foydalanuvchi yechish tarixida payout ref va rad etish sababini ko‘radi',
+      sellerBootstrapFinal.data.withdrawals,
+    )
+    const adminWalletBootstrap = await call('GET', '/api/bootstrap', { cookie: adminCookie })
+    assert(
+      adminWalletBootstrap.data.walletTransfers.some((entry) => entry.id === transfer.data.transfer.id) &&
+        adminWalletBootstrap.data.payments.some(
+          (payment) => payment.id === topupTwo.data.payment.id && payment.status === 'paid',
+        ),
+      'admin hamyon bo‘limi uchun o‘tkazmalar va to‘lovlar bootstrapda mavjud',
+      {
+        transfers: adminWalletBootstrap.data.walletTransfers.length,
+        payments: adminWalletBootstrap.data.payments.length,
+      },
+    )
+  } else {
+    console.log('- TEST_ADMIN_PASSWORD berilmagan, admin yechish testlari o‘tkazib yuborildi')
+  }
 
   // Har bir rol o'z e'lonini qaytarib olishi yoki butunlay o'chirishi mumkin.
   const listingProduct = await call('POST', '/api/products', {

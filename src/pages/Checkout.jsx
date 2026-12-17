@@ -7,6 +7,7 @@ import {
   Banknote,
   CheckCircle2,
   Clock,
+  Copy,
   Landmark,
   Loader2,
   Lock,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
 import { REGIONS } from '../lib/constants'
-import { formatNumber, formatSom, maskCard } from '../lib/format'
+import { formatNumber, formatSom } from '../lib/format'
 import EmptyState from '../components/EmptyState'
 import OtpModal from '../components/OtpModal'
 
@@ -32,6 +33,12 @@ const PAYMENT_LABELS = {
   cash: 'Naqd (yetkazib berishda)',
   payme: 'Payme',
   click: 'Click',
+}
+
+function displayCardNumber(value = '') {
+  const digits = String(value).replace(/\D/g, '')
+  const formatted = digits.replace(/(.{4})/g, '$1 ').trim()
+  return formatted || String(value)
 }
 
 export default function Checkout() {
@@ -154,6 +161,15 @@ export default function Checkout() {
   const insufficientWallet = method === 'wallet' && walletBalance < total
   const isOrder = ['cart', 'direct', 'service'].includes(type)
   const activeCards = cards.filter((card) => card.active)
+
+  async function copyCardNumber(value) {
+    try {
+      await navigator.clipboard.writeText(String(value).replace(/\s+/g, ''))
+      toast.success('Karta raqami nusxalandi')
+    } catch {
+      toast.error("Karta raqamini nusxalab bo'lmadi")
+    }
+  }
   const needsCheckoutOtp =
     isOrder && ['manual', 'payme', 'click'].includes(method) && Boolean(currentUser?.hasCard)
 
@@ -411,13 +427,22 @@ export default function Checkout() {
                     {activeCards.length > 0 ? (
                       <div className="mt-2 space-y-1.5">
                         {activeCards.map((card) => (
-                          <div key={card.id} className="flex items-center justify-between gap-2 rounded-lg bg-white/70 px-2.5 py-1.5">
-                            <span className="text-[10px] font-bold text-amber-900">
+                          <div key={card.id} className="rounded-lg bg-white/70 px-2.5 py-2">
+                            <p className="text-[10px] font-bold text-amber-900">
                               {card.cardType} · {card.holder}
-                            </span>
-                            <span className="font-mono text-[11px] font-black tracking-wider text-amber-950">
-                              {maskCard(card.number)}
-                            </span>
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                              <span className="break-all font-mono text-[11px] font-black tracking-wider text-amber-950">
+                                {displayCardNumber(card.number)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => copyCardNumber(card.number)}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-[9px] font-bold text-amber-900 transition hover:bg-amber-200"
+                              >
+                                <Copy size={11} /> Nusxalash
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -682,13 +707,22 @@ export default function Checkout() {
                   {activeCards.length > 0 && (
                     <div className="mt-2 space-y-1.5">
                       {activeCards.map((card) => (
-                        <div key={card.id} className="flex items-center justify-between gap-2 rounded-lg bg-white/70 px-2.5 py-1.5">
-                          <span className="text-[10px] font-bold text-amber-900">
+                        <div key={card.id} className="rounded-lg bg-white/70 px-2.5 py-2">
+                          <p className="text-[10px] font-bold text-amber-900">
                             {card.cardType} · {card.holder}
-                          </span>
-                          <span className="font-mono text-[11px] font-black tracking-wider text-amber-950">
-                            {maskCard(card.number)}
-                          </span>
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                            <span className="break-all font-mono text-[11px] font-black tracking-wider text-amber-950">
+                              {displayCardNumber(card.number)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyCardNumber(card.number)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-[9px] font-bold text-amber-900 transition hover:bg-amber-200"
+                            >
+                              <Copy size={11} /> Nusxalash
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>

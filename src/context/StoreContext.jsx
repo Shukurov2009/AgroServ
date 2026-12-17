@@ -38,6 +38,7 @@ const EMPTY_STATE = {
   transactions: [],
   walletTx: [],
   withdrawals: [],
+  walletTransfers: [],
   courierBatches: [],
   applications: [],
   messages: [],
@@ -85,6 +86,7 @@ export function StoreProvider({ children }) {
         transactions: data.transactions || [],
         walletTx: data.walletTx || [],
         withdrawals: data.withdrawals || [],
+        walletTransfers: data.walletTransfers || [],
         courierBatches: data.courierBatches || [],
         applications: data.applications || [],
         messages: data.messages || [],
@@ -207,6 +209,18 @@ export function StoreProvider({ children }) {
     [run],
   )
 
+  const adminApproveWithdrawal = useCallback(
+    (withdrawalId, reference, note = '') =>
+      run(() => api.post(`/admin/withdrawals/${withdrawalId}/approve`, { reference, note })),
+    [run],
+  )
+
+  const adminRejectWithdrawal = useCallback(
+    (withdrawalId, reason) =>
+      run(() => api.post(`/admin/withdrawals/${withdrawalId}/reject`, { reason })),
+    [run],
+  )
+
   const adminResolvePasswordReset = useCallback(
     (resetId, password = '') => run(() => api.post(`/admin/password-resets/${resetId}/resolve`, { password })),
     [run],
@@ -257,6 +271,24 @@ export function StoreProvider({ children }) {
   )
 
   const requestWithdrawal = useCallback((payload) => run(() => api.post('/withdrawals', payload)), [run])
+
+  const searchWalletRecipients = useCallback(
+    (query) =>
+      run(() => api.get(`/wallet/recipients?q=${encodeURIComponent(String(query || '').trim())}`), {
+        refreshAfter: false,
+      }),
+    [run],
+  )
+
+  const transferWallet = useCallback(
+    (payload) => run(() => api.post('/wallet/transfer', payload)),
+    [run],
+  )
+
+  const cancelPayment = useCallback(
+    (paymentId) => run(() => api.post(`/payments/${paymentId}/cancel`, {})),
+    [run],
+  )
 
   const sendOtp = useCallback(
     (purpose, phone = '') => run(() => api.post('/otp/send', { purpose, phone }), { refreshAfter: false }),
@@ -419,6 +451,7 @@ export function StoreProvider({ children }) {
     transactions: state.transactions,
     walletTx: state.walletTx,
     withdrawals: state.withdrawals,
+    walletTransfers: state.walletTransfers,
     courierBatches: state.courierBatches,
     applications: state.applications,
     subscribers: state.subscribers,
@@ -451,6 +484,8 @@ export function StoreProvider({ children }) {
     adminSetPassword,
     adminConfirmPayment,
     adminCancelPayment,
+    adminApproveWithdrawal,
+    adminRejectWithdrawal,
     adminResolvePasswordReset,
     adminRejectPasswordReset,
     addToCart,
@@ -463,6 +498,9 @@ export function StoreProvider({ children }) {
     assignCourier,
     topUp,
     requestWithdrawal,
+    searchWalletRecipients,
+    transferWallet,
+    cancelPayment,
     sendOtp,
     linkCard,
     startCardLink,

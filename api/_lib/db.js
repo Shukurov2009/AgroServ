@@ -10,10 +10,12 @@ export function getPool() {
     globalForPg.__agroservPool = new Pool({
       connectionString,
       ssl: connectionString.includes('sslmode=disable') ? false : { rejectUnauthorized: false },
-      max: 5,
+      max: 10,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
+      query_timeout: 20000,
       keepAlive: true,
+      keepAliveInitialDelayMillis: 10000,
     })
     globalForPg.__agroservPool.on('error', (error) => {
       console.error('Postgres pool error:', error.message)
@@ -22,12 +24,21 @@ export function getPool() {
   return globalForPg.__agroservPool
 }
 
-const TRANSIENT_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE'])
+const TRANSIENT_CODES = new Set([
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'EPIPE',
+  'EAI_AGAIN',
+  'ENOTFOUND',
+])
 
 function isTransient(error) {
   return (
     TRANSIENT_CODES.has(error?.code) ||
-    /Connection terminated|connection error|Connection closed/i.test(error?.message || '')
+    /Connection terminated|connection error|Connection closed|Query read timeout|timeout exceeded/i.test(
+      error?.message || '',
+    )
   )
 }
 
@@ -37,7 +48,7 @@ function sleep(ms) {
 
 export async function query(text, params) {
   const readOnly = /^\s*(select|with)\b/i.test(text)
-  const attempts = readOnly ? 3 : 1
+  const attempts = readOnly ? 4 : 1
   let lastError
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
@@ -45,7 +56,7 @@ export async function query(text, params) {
     } catch (error) {
       lastError = error
       if (!readOnly || !isTransient(error) || attempt === attempts - 1) throw error
-      await sleep(100 * (attempt + 1))
+      await sleep(150 * (attempt + 1))
     }
   }
   throw lastError

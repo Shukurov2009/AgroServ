@@ -32,6 +32,7 @@ export function toUser(row, { self = false, admin = false } = {}) {
     user.deliveryStatus = row.delivery_status || 'idle'
     user.deliveryQueueAt = row.delivery_queue_at ? new Date(row.delivery_queue_at).toISOString() : null
   }
+  if (self) user.hasPassword = Boolean(row.password_hash)
   return user
 }
 
@@ -256,7 +257,24 @@ export function toWithdrawal(row) {
     status: row.status,
     autoApproved: Boolean(row.auto_approved),
     adminNote: row.admin_note || '',
+    payoutRef: row.payout_ref || '',
+    paidAt: row.paid_at ? new Date(row.paid_at).toISOString() : null,
+    paidBy: row.paid_by || null,
     reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).toISOString() : null,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+  }
+}
+
+export function toWalletTransfer(row) {
+  return {
+    id: row.id,
+    senderId: row.sender_id,
+    senderName: row.sender_name || '',
+    recipientId: row.recipient_id,
+    recipientName: row.recipient_name || '',
+    amount: num(row.amount),
+    note: row.note || '',
+    requestId: row.request_id,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
   }
 }
