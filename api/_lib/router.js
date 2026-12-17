@@ -2965,6 +2965,52 @@ async function adminPayBatch(ctx) {
   return { batch: toBatch(batch) }
 }
 
+async function cancelOwnPayment(ctx) {
+  if (!isUuid(ctx.params.id)) throw new HttpError(404, "To'lov topilmadi", 'PAYMENT_NOT_FOUND')
+  return withTransaction(async (client) => {
+    const paymentResult = await client.query(
+      'SELECT * FROM payments WHERE id = $1 AND user_id = $2 FOR UPDATE',
+      [ctx.params.id, ctx.user.id],
+    )
+    const payment = paymentResult.rows[0]
+    if (!payment) throw new HttpError(404, "To'lov topilmadi", 'PAYMENT_NOT_FOUND')
+    if (payment.status !== 'pending') {
+      throw new HttpError(400, "Bu to'lovni bekor qilib bo'lmaydi", 'BAD_STATUS')
+    }
+    await client.query("UPDATE payments SET status = 'cancelled' WHERE id = $1", [payment.id])
+    if (payment.purpose === 'order') {
+      const orderResult = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [
+        payment.reference,
+      ])
+      const order = orderResult.rows[0]
+      if (order && order.status === 'pending') {
+        await client.query("UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1", [
+          order.id,
+        ])
+        const items = Array.isArray(order.items) ? order.items : []
+        for (const item of items) {
+          if (item.type === 'product') {
+            await client.query(
+              `UPDATE products SET stock = stock + $1, sales = GREATEST(0, sales - $1), updated_at = now()
+               WHERE id = $2`,
+              [item.qty, item.refId],
+            )
+          } else if (item.type === 'service') {
+            await client.query(
+              `UPDATE services SET completed_orders = GREATEST(0, completed_orders - 1), updated_at = now()
+               WHERE id = $1`,
+              [item.refId],
+            )
+          }
+        }
+        if (order.promo_code) await releasePromo(client, order.promo_code)
+      }
+    }
+    if (payment.meta?.promoCode) await releasePromo(client, payment.meta.promoCode)
+    return { cancelled: true }
+  })
+}
+
 async function cancelPayment(ctx) {
   const body = await readBody(ctx.req)
   const result = await withTransaction(async (client) => {
@@ -2977,7 +3023,7 @@ async function cancelPayment(ctx) {
     if (payment.status === 'cancelled') return { payment: toPayment(payment) }
     await client.query("UPDATE payments SET status = 'cancelled' WHERE id = $1", [payment.id])
     if (payment.purpose === 'order') {
-      const order = await client.query('SELECT * FROM orders WHERE id = $1', [payment.reference])
+      const order = await client.query('SELECT * FROM orders WHERE id = $1 FOR UPDATE', [payment.reference])
       if (order.rows[0] && order.rows[0].status === 'pending') {
         await client.query(
           `UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1`,
@@ -2990,6 +3036,12 @@ async function cancelPayment(ctx) {
               `UPDATE products SET stock = stock + $1, sales = GREATEST(0, sales - $1), updated_at = now()
                WHERE id = $2`,
               [item.qty, item.refId],
+            )
+          } else if (item.type === 'service') {
+            await client.query(
+              `UPDATE services SET completed_orders = GREATEST(0, completed_orders - 1), updated_at = now()
+               WHERE id = $1`,
+              [item.refId],
             )
           }
         }
@@ -3360,21 +3412,7 @@ route('POST', '/courier/batch/delivered', courierMarkDelivered)
 route('POST', '/products/:id/promote', promoteProduct)
 route('POST', '/ai/consume', consumeAi)
 route('POST', '/ai/chat', aiChat)
-route('POST', '/payments/:id/cancel', async (ctx) => {
-  const payment = await query('SELECT * FROM payments WHERE id = $1 AND user_id = $2', [
-    ctx.params.id,
-    ctx.user.id,
-  ])
-  if (!payment.rows[0]) throw new HttpError(404, "To'lov topilmadi", 'PAYMENT_NOT_FOUND')
-  if (payment.rows[0].status !== 'pending') throw new HttpError(400, "Bu to'lovni bekor qilib bo'lmaydi", 'BAD_STATUS')
-  await query("UPDATE payments SET status = 'cancelled' WHERE id = $1", [ctx.params.id])
-  if (payment.rows[0].purpose === 'order') {
-    await query("UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1 AND status = 'pending'", [
-      payment.rows[0].reference,
-    ])
-  }
-  return { cancelled: true }
-})
+route('POST', '/payments/:id/cancel', cancelOwnPayment)
 
 // Catalog
 route('GET', '/products/:id/image', productImage, { public: true })

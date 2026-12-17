@@ -521,6 +521,39 @@ try {
       { cancelledOrder, stockBeforeCancel, stockAfterCancel },
     )
 
+    const ownCancelOrder = await call('POST', '/api/checkout', {
+      cookie: buyerCookie,
+      body: {
+        method: 'manual',
+        items: [{ type: 'product', refId: productId, qty: 1 }],
+        info: orderInfo,
+      },
+    })
+    assert(
+      ownCancelOrder.status === 200 && ownCancelOrder.data.payment?.id,
+      'foydalanuvchi bekor qilishi uchun buyurtma yaratildi',
+      ownCancelOrder,
+    )
+    const stockBeforeOwnCancel = afterCancel.data.products.find((item) => item.id === productId).stock
+    const ownCancel = await call('POST', `/api/payments/${ownCancelOrder.data.payment.id}/cancel`, {
+      cookie: buyerCookie,
+    })
+    assert(
+      ownCancel.status === 200 && ownCancel.data.cancelled,
+      'foydalanuvchi o‘z to‘lovini bekor qiladi',
+      ownCancel,
+    )
+    const afterOwnCancel = await call('GET', '/api/bootstrap', { cookie: adminCookie })
+    const ownCancelledOrder = afterOwnCancel.data.orders.find(
+      (order) => order.id === ownCancelOrder.data.order.id,
+    )
+    const stockAfterOwnCancel = afterOwnCancel.data.products.find((item) => item.id === productId).stock
+    assert(
+      ownCancelledOrder?.status === 'cancelled' && stockAfterOwnCancel === stockBeforeOwnCancel,
+      'foydalanuvchi bekor qilganda ombor qaytarildi',
+      { ownCancelledOrder, stockBeforeOwnCancel, stockAfterOwnCancel },
+    )
+
     const cashOrder = await call('POST', '/api/checkout', {
       cookie: buyerCookie,
       body: {
