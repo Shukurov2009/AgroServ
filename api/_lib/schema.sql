@@ -440,3 +440,40 @@ CREATE INDEX IF NOT EXISTS transactions_user_idx ON transactions(user_id);
 CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id);
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS reviews_target_idx ON reviews(target_type, target_id);
+
+-- SIAT STAT (siat.stat.uz/data/1327) oylik bozor narxlari bazasi.
+CREATE TABLE IF NOT EXISTS market_products (
+  code text PRIMARY KEY,
+  name text NOT NULL,
+  name_ru text NOT NULL DEFAULT '',
+  name_en text NOT NULL DEFAULT '',
+  group_name text NOT NULL DEFAULT '',
+  unit text NOT NULL DEFAULT '1 kg',
+  sort_order integer NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS market_prices (
+  product_code text NOT NULL REFERENCES market_products(code) ON DELETE CASCADE,
+  year integer NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+  month integer NOT NULL CHECK (month BETWEEN 1 AND 12),
+  price numeric(14,2) NOT NULL CHECK (price > 0),
+  PRIMARY KEY (product_code, year, month)
+);
+
+CREATE INDEX IF NOT EXISTS market_prices_period_idx ON market_prices(year, month);
+
+CREATE TABLE IF NOT EXISTS market_sync_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  source_url text NOT NULL,
+  dataset_updated_at timestamptz,
+  status text NOT NULL DEFAULT 'success' CHECK (status IN ('success', 'failed')),
+  product_count integer NOT NULL DEFAULT 0,
+  price_count integer NOT NULL DEFAULT 0,
+  latest_period text,
+  error text,
+  trigger_source text NOT NULL DEFAULT 'manual',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS market_sync_runs_created_idx ON market_sync_runs(created_at DESC);

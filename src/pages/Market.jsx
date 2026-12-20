@@ -86,7 +86,7 @@ export default function Market() {
         description={
           activeCategory
             ? activeCategory.description
-            : "Agro texnika, yangi meva-sabzavot va sifatli o'g'itlar. Tekshirilgan sotuvchilardan xavfsiz xarid qiling."
+            : "Agro texnika, yangi meva-sabzavot va sifatli urug'lik. Tekshirilgan sotuvchilardan xavfsiz xarid qiling."
         }
         breadcrumbs={[{ label: 'Bozor' }]}
         actions={
@@ -115,7 +115,7 @@ export default function Market() {
               >
                 Barchasi
               </button>
-              {CATEGORIES.filter((item) => ['texnika', 'meva', 'ogit'].includes(item.id)).map((item) => {
+              {CATEGORIES.filter((item) => ['texnika', 'meva'].includes(item.id)).map((item) => {
                 const count = products.filter((product) => product.category === item.id && product.status === 'active').length
                 return (
                   <button

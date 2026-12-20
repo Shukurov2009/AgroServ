@@ -1,7 +1,6 @@
 import {
   Apple,
   Briefcase,
-  FlaskConical,
   Leaf,
   Sprout,
   Tractor,
@@ -12,7 +11,6 @@ import {
 const ICONS = {
   texnika: Tractor,
   meva: Apple,
-  ogit: FlaskConical,
   xizmat: Wrench,
   agronom: Leaf,
   ish: Briefcase,

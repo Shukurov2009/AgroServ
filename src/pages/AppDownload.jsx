@@ -288,7 +288,7 @@ function PhonePreview() {
               {[
                 ['texnika', 'Texnika'],
                 ['meva', 'Meva'],
-                ['ogit', "O'g'it"],
+                ['agronom', 'Agronom'],
                 ['xizmat', 'Xizmat'],
               ].map(([id, label]) => (
                 <div

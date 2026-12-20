@@ -10,11 +10,14 @@ import {
   Send,
   Sparkles,
   Trash2,
+  TrendingUp,
   User,
   X,
 } from 'lucide-react'
 import { useStore } from '../context/StoreContext'
 import { AI_SUGGESTIONS } from '../lib/ai'
+import { api } from '../lib/api'
+import { formatSom } from '../lib/format'
 import PageHero from '../components/PageHero'
 
 const INITIAL_MESSAGES = [
@@ -23,7 +26,8 @@ const INITIAL_MESSAGES = [
     role: 'assistant',
     text:
       "Assalomu alaykum! Men AgroServ AI agronom maslahatchisiman. 🌱\n\n" +
-      "Ekinlar, ko'chat, kasalliklar, o'g'itlash, sug'orish, chorvachilik va hosilni sotish bo'yicha savol bering. " +
+      "Ekinlar, ko'chat, kasalliklar, o'g'itlash, sug'orish, chorvachilik va bozor narxlari bo'yicha savol bering. " +
+      "Mahsulotni qachon sotish kerakligini SIAT STAT rasmiy narxlari asosida tahlil qilib beraman. " +
       "Faqat qishloq xo'jaligi va agro sohaga oid savollarga javob beraman.",
     at: new Date().toISOString(),
   },
@@ -38,6 +42,39 @@ const ENGINE_NAMES = {
   ovh: 'OVHcloud',
   pollinations: 'Pollinations',
   cache: 'Tezkor javob',
+  siat: 'SIAT tahlili',
+}
+
+const MARKET_MONTHS_UZ = [
+  'yanvar',
+  'fevral',
+  'mart',
+  'aprel',
+  'may',
+  'iyun',
+  'iyul',
+  'avgust',
+  'sentabr',
+  'oktabr',
+  'noyabr',
+  'dekabr',
+]
+
+function cleanProductName(name) {
+  return String(name || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim()
+}
+
+function marketUnitSuffix(unit) {
+  const value = String(unit || '').toLowerCase()
+  if (value.includes('litr')) return '/litr'
+  if (value.includes('dona')) return '/10 dona'
+  return '/kg'
+}
+
+function marketPeriodLabel(period) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(period || ''))
+  if (!match) return String(period || '')
+  return `${match[1]}-yil ${MARKET_MONTHS_UZ[Number(match[2]) - 1] || ''}`
 }
 
 function MessageText({ text, contactAdmin }) {
@@ -92,10 +129,10 @@ async function prepareImage(file) {
 const TOPICS = [
   { icon: '🍅', label: 'Pomidor', text: "Pomidorda barglari sariq bo'lib qoldi, nima qilay?" },
   { icon: '🌾', label: "Bug'doy", text: "Bug'doyni qanday o'g'itlash kerak?" },
-  { icon: '🧪', label: "O'g'it", text: "Karbamidni qachon qo'llash to'g'ri?" },
+  { icon: '📈', label: 'Olma narxi', text: "Olmani qachon sotish kerak?" },
   { icon: '💧', label: "Sug'orish", text: "Tomchilatib sug'orish tizimini qanday o'rnataman?" },
-  { icon: '🍎', label: "Bog'", text: "Olma bog'ini bahorda qanday parvarishlayman?" },
-  { icon: '📈', label: 'Savdo', text: "Mahsulotimni qanday foydali sotaman?" },
+  { icon: '🥩', label: "Go'sht narxi", text: "Mol go'shti narxi qachon yuqori bo'ladi?" },
+  { icon: '📊', label: 'Bozor', text: "Bozorda narxlar qanday o'zgargan?" },
 ]
 
 export default function AiAdvisor() {
@@ -106,12 +143,32 @@ export default function AiAdvisor() {
   const [image, setImage] = useState(null)
   const [limitHit, setLimitHit] = useState(false)
   const [engine, setEngine] = useState('')
+  const [market, setMarket] = useState(null)
+  const [marketLoading, setMarketLoading] = useState(true)
   const bottomRef = useRef(null)
   const fileRef = useRef(null)
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages, typing])
+
+  useEffect(() => {
+    let cancelled = false
+    api
+      .get('/market-prices')
+      .then((data) => {
+        if (!cancelled) setMarket(data)
+      })
+      .catch(() => {
+        if (!cancelled) setMarket(null)
+      })
+      .finally(() => {
+        if (!cancelled) setMarketLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   function handleImage(event) {
     const file = event.target.files?.[0]
@@ -235,7 +292,7 @@ export default function AiAdvisor() {
       <PageHero
         eyebrow="AI maslahatchi"
         title="Agronom maslahati — 24/7"
-        description="Ekinlar, ko'chat, kasalliklar, o'g'itlash va sug'orish bo'yicha savollaringizga real AI javob beradi. Faqat agro soha."
+        description="Ekinlar, ko'chat, kasalliklar, o'g'itlash, sug'orish va bozor narxlari bo'yicha savollaringizga real AI javob beradi. Mahsulotni qachon sotish — SIAT STAT tahlili asosida. Faqat agro soha."
         breadcrumbs={[{ label: 'AI maslahatchi' }]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -387,7 +444,69 @@ export default function AiAdvisor() {
           </div>
 
           {/* SIDE */}
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
+            <div className="card p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
+                  <TrendingUp size={15} className="text-emerald-600" /> SIAT bozor narxlari
+                </h3>
+                {market?.latestPeriod && (
+                  <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
+                    {marketPeriodLabel(market.latestPeriod)}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[10px] leading-relaxed text-stone-500">
+                Rasmiy statistika narxlari (1 kg, 1 litr yoki 10 dona). Mahsulotni tanlab, qachon
+                sotish bo'yicha tahlil oling.
+              </p>
+              {marketLoading ? (
+                <div className="mt-3 flex items-center gap-2 text-[10px] text-stone-400">
+                  <Loader2 size={12} className="animate-spin" /> Narxlar yuklanmoqda...
+                </div>
+              ) : market?.products?.length ? (
+                <div className="no-scrollbar mt-2.5 max-h-64 space-y-1 overflow-y-auto pr-0.5">
+                  {market.products.map((product) => (
+                    <button
+                      key={product.code}
+                      type="button"
+                      onClick={() =>
+                        send(`${cleanProductName(product.name)} narxi qachon ko'tariladi va qachon sotish kerak?`)
+                      }
+                      disabled={typing}
+                      title={`${product.name} — ${marketPeriodLabel(product.latest?.period)}`}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/60 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[10px] font-semibold text-stone-600">
+                        {cleanProductName(product.name)}
+                      </span>
+                      <span className="shrink-0 font-mono text-[9px] font-bold text-emerald-800">
+                        {formatSom(product.latest?.price)}
+                        {marketUnitSuffix(product.unit)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 rounded-lg bg-stone-50 px-2.5 py-2 text-[10px] text-stone-500">
+                  Narxlar bazasi hozircha yuklanmagan.
+                </p>
+              )}
+              <p className="mt-2 text-[9px] leading-relaxed text-stone-400">
+                Manba:{' '}
+                <a
+                  href="https://siat.stat.uz/data/1327/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-emerald-700 underline-offset-2 hover:underline"
+                >
+                  SIAT STAT
+                </a>{' '}
+                — O'zbekiston Respublikasi Milliy statistika qo'mitasi. Tarixiy ma'lumotlar kelajak
+                narxi kafolati emas.
+              </p>
+            </div>
+
             <div className="card p-4">
               <h3 className="flex items-center gap-1.5 text-sm font-black text-emerald-950">
                 <Leaf size={15} className="text-emerald-600" /> Tez savollar

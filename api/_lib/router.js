@@ -56,6 +56,8 @@ import {
 } from './payments.js'
 import { emailConfigured, sendEmail, passwordResetEmail } from './email.js'
 import { generateAiReply, AI_UNAVAILABLE } from './ai.js'
+import { getMarketDataset, getMarketVersion, syncSiatFromSource } from './siat.js'
+import { analyzeProduct, hasMarketIntent } from './marketAnalysis.js'
 import { issueOtp, consumeOtp } from './otp.js'
 import { normalizePhone, isValidUzPhone, smsConfigured } from './sms.js'
 import { cardVerifyConfigured, cardVerifyProvider, luhnValid, verifyCardPhone } from './cardVerify.js'
@@ -107,6 +109,30 @@ const DEFAULT_SETTINGS = {
 const ORDER_STATUSES = ['pending', 'paid', 'processing', 'shipped', 'completed', 'cancelled']
 const PRODUCT_STATUSES = ['active', 'paused', 'hidden', 'sold', 'blocked']
 const MAX_WITHDRAWAL = 100_000_000
+
+// O'g'it savdosi platformadan olib tashlangan: eski e'lonlar ham sotilmaydi.
+const CATEGORY_REMOVED_MESSAGE = "O'g'it savdosi platformadan olib tashlangan. Boshqa agro mahsulot kategoriyasini tanlang."
+function normalizeProductCategory(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[‘’ʻ`´']/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+    .trim()
+}
+function isRemovedProductCategory(value) {
+  const normalized = normalizeProductCategory(value)
+  if (!normalized) return false
+  return (
+    normalized === 'ogit' ||
+    normalized === 'ogitlar' ||
+    normalized === 'mineralogit' ||
+    normalized === 'mineralogitlar' ||
+    normalized.startsWith('fertiliz') ||
+    normalized === 'удобрение' ||
+    normalized === 'удобрения' ||
+    normalized === 'минеральныеудобрения'
+  )
+}
 
 function normalizeEmail(value) {
   return String(value || '').trim().toLowerCase()
@@ -287,7 +313,9 @@ async function bootstrap(ctx) {
       : query(
           `SELECT p.*, u.name AS seller_name, u.phone AS seller_phone, u.verified AS seller_verified
            FROM products p JOIN users u ON u.id = p.seller_id
-           WHERE p.status = 'active' OR p.seller_id = $1 ORDER BY p.created_at DESC`,
+           WHERE (p.status = 'active' OR p.seller_id = $1)
+             AND (p.category <> 'ogit' OR p.seller_id = $1)
+           ORDER BY p.created_at DESC`,
           [user?.id || null],
         ),
     admin
@@ -810,6 +838,9 @@ async function addToCart(ctx) {
   )
   const product = rows[0]
   if (!product) throw new HttpError(404, 'Mahsulot topilmadi', 'PRODUCT_NOT_FOUND')
+  if (isRemovedProductCategory(product.category)) {
+    throw new HttpError(400, CATEGORY_REMOVED_MESSAGE, 'CATEGORY_REMOVED')
+  }
   if (product.seller_id === ctx.user.id) {
     throw new HttpError(400, "O'z mahsulotingizni savatga qo'sha olmaysiz", 'OWN_PRODUCT')
   }
@@ -835,8 +866,13 @@ async function updateCartQty(ctx) {
     await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2', [ctx.user.id, productId])
     return { removed: true }
   }
-  const product = await query("SELECT stock FROM products WHERE id = $1 AND status = 'active'", [productId])
+  const product = await query("SELECT stock, category FROM products WHERE id = $1 AND status = 'active'", [
+    productId,
+  ])
   if (!product.rows[0]) throw new HttpError(404, 'Mahsulot topilmadi', 'PRODUCT_NOT_FOUND')
+  if (isRemovedProductCategory(product.rows[0].category)) {
+    throw new HttpError(400, CATEGORY_REMOVED_MESSAGE, 'CATEGORY_REMOVED')
+  }
   const nextQty = Math.min(product.rows[0].stock, qty)
   await query('UPDATE cart_items SET qty = $1 WHERE user_id = $2 AND product_id = $3', [
     nextQty,
@@ -901,6 +937,9 @@ async function checkout(ctx) {
         const product = productResult.rows[0]
         if (!product || product.status !== 'active') {
           throw new HttpError(404, 'Mahsulot topilmadi yoki faol emas', 'PRODUCT_NOT_FOUND')
+        }
+        if (isRemovedProductCategory(product.category)) {
+          throw new HttpError(400, CATEGORY_REMOVED_MESSAGE, 'CATEGORY_REMOVED')
         }
         if (product.seller_id === userRow.id) {
           throw new HttpError(400, "O'z mahsulotingizni sotib olmaysiz", 'OWN_PRODUCT')
@@ -1436,7 +1475,8 @@ async function peekAiQuota(user) {
 }
 
 // Bir xil savol qayta kelganda provayder limitini sarflamaslik uchun kalit.
-function aiCacheKey(message) {
+// Bozor savollari SIAT ma'lumotlari versiyasiga bog'lanadi — sinxronlashdan keyin eski kesh ishlatilmaydi.
+async function aiCacheKey(message, { market = false } = {}) {
   const normalized = String(message || '')
     .toLowerCase()
     .replace(/[‘’ʻ`´]/g, "'")
@@ -1444,6 +1484,10 @@ function aiCacheKey(message) {
     .replace(/\s+/g, ' ')
     .trim()
   if (normalized.length < 8) return ''
+  if (market) {
+    const version = await getMarketVersion().catch(() => 'unknown')
+    return createHash('sha256').update(`v2:market:${version}:${normalized}`).digest('hex')
+  }
   return createHash('sha256').update(`v1:${normalized}`).digest('hex')
 }
 
@@ -1472,7 +1516,9 @@ async function aiChat(ctx) {
   const apiKey = settings.aiApiKey || ''
 
   const hasHistory = Array.isArray(body.history) && body.history.length > 0
-  const cacheKey = !imageDataUrl && !hasHistory ? aiCacheKey(message) : ''
+  const marketQuestion = !imageDataUrl && hasMarketIntent(message)
+  const cacheKey =
+    !imageDataUrl && !hasHistory ? await aiCacheKey(message, { market: marketQuestion }) : ''
 
   if (cacheKey) {
     const cached = await query(
@@ -1533,13 +1579,93 @@ async function aiChat(ctx) {
     offTopic: Boolean(result.offTopic),
     source: result.source,
     model: result.model || '',
-    provider: ['gemini', 'groq', 'openrouter', 'openai', 'llm7', 'ovh', 'pollinations', 'cache'].includes(
-      result.source,
-    )
+    provider: [
+      'gemini',
+      'groq',
+      'openrouter',
+      'openai',
+      'llm7',
+      'ovh',
+      'pollinations',
+      'cache',
+      'siat',
+    ].includes(result.source)
       ? result.source
       : 'guard',
     remaining: quota.remaining,
     used: quota.used,
+  }
+}
+
+async function marketPrices(ctx) {
+  const url = new URL(ctx.req.url || '/', 'http://local')
+  const code = clean(url.searchParams.get('code'), 20)
+  const dataset = await getMarketDataset()
+
+  if (code) {
+    const product = dataset.products.find((item) => item.code === code)
+    if (!product) {
+      throw new HttpError(404, "SIAT bazasida bunday mahsulot topilmadi", 'MARKET_PRODUCT_NOT_FOUND')
+    }
+    return {
+      source: dataset.source,
+      sync: dataset.sync,
+      earliestPeriod: dataset.earliestPeriod,
+      latestPeriod: dataset.latestPeriod,
+      periods: dataset.periods,
+      product: {
+        code: product.code,
+        name: product.name,
+        nameRu: product.nameRu,
+        nameEn: product.nameEn,
+        groupName: product.groupName,
+        unit: product.unit,
+        priceCount: product.priceCount,
+        firstPeriod: product.firstPeriod,
+        lastPeriod: product.lastPeriod,
+        latest: product.latest,
+        prices: product.prices.map((row) => ({
+          year: row.year,
+          month: row.month,
+          period: `${row.year}-${String(row.month).padStart(2, '0')}`,
+          price: row.price,
+        })),
+      },
+      analysis: analyzeProduct(dataset, product),
+    }
+  }
+
+  return {
+    source: dataset.source,
+    sync: dataset.sync,
+    earliestPeriod: dataset.earliestPeriod,
+    latestPeriod: dataset.latestPeriod,
+    periods: dataset.periods,
+    productCount: dataset.products.length,
+    priceCount: dataset.products.reduce((sum, item) => sum + item.priceCount, 0),
+    products: dataset.products.map((product) => ({
+      code: product.code,
+      name: product.name,
+      nameRu: product.nameRu,
+      nameEn: product.nameEn,
+      groupName: product.groupName,
+      unit: product.unit,
+      priceCount: product.priceCount,
+      firstPeriod: product.firstPeriod,
+      lastPeriod: product.lastPeriod,
+      latest: product.latest,
+    })),
+  }
+}
+
+async function adminSyncSiat(ctx) {
+  rateLimit(`admin-siat-sync:${ctx.user.id}`, 3, 5 * 60_000)
+  try {
+    const result = await syncSiatFromSource({ triggerSource: 'admin' })
+    return { synced: true, ...result }
+  } catch (error) {
+    console.error('[siat] sync error:', error.message)
+    throw new HttpError(502, `SIAT ma'lumotlarini yangilab bo'lmadi: ${error.message}`, 'SIAT_SYNC_FAILED')
   }
 }
 
@@ -1584,6 +1710,10 @@ async function createProduct(ctx) {
   const price = Math.max(0, Math.round(Number(body.price) || 0))
   const stock = Math.max(0, Math.floor(Number(body.stock) || 0))
   const imageUrl = imageUrlFor(body.imageUrl)
+  const category = clean(body.category, 40) || 'meva'
+  if (isRemovedProductCategory(category)) {
+    throw new HttpError(400, CATEGORY_REMOVED_MESSAGE, 'CATEGORY_REMOVED')
+  }
   if (title.length < 3) throw new HttpError(400, 'Mahsulot nomini kiriting', 'BAD_TITLE')
   if (price <= 0) throw new HttpError(400, "Narxni to'g'ri kiriting", 'BAD_PRICE')
   if (!imageUrl || imageUrl.startsWith('/api/')) {
@@ -1598,7 +1728,7 @@ async function createProduct(ctx) {
     [
       ctx.user.id,
       title,
-      clean(body.category, 40) || 'meva',
+      category,
       price,
       clean(body.unit, 20) || 'dona',
       stock,
@@ -1628,6 +1758,12 @@ async function updateProduct(ctx) {
   if (!product) throw new HttpError(404, 'Mahsulot topilmadi', 'PRODUCT_NOT_FOUND')
   if (product.seller_id !== ctx.user.id && ctx.user.role !== 'admin') {
     throw new HttpError(403, "Ruxsat yo'q", 'FORBIDDEN')
+  }
+  if (
+    isRemovedProductCategory(product.category) ||
+    (body.category !== undefined && isRemovedProductCategory(body.category))
+  ) {
+    throw new HttpError(400, CATEGORY_REMOVED_MESSAGE, 'CATEGORY_REMOVED')
   }
   if (body.imageUrl !== undefined) {
     const normalized = imageUrlFor(body.imageUrl)
@@ -3353,6 +3489,7 @@ route('POST', '/newsletter', subscribeNewsletter, { public: true })
 route('POST', '/messages', sendMessage, { public: true })
 route('POST', '/promo/validate', validatePromoRoute, { public: true })
 route('GET', '/payments/providers', async () => ({ providers: providersConfig() }), { public: true })
+route('GET', '/market-prices', marketPrices, { public: true })
 route('POST', '/payments/payme', paymeWebhook, { public: true, webhook: true })
 route('POST', '/payments/click/prepare', (ctx) => clickWebhook(ctx, 'prepare'), {
   public: true,
@@ -3449,6 +3586,7 @@ route('POST', '/cards', addCard, { admin: true })
 route('PATCH', '/cards/:id/toggle', toggleCard, { admin: true })
 route('DELETE', '/cards/:id', deleteCard, { admin: true })
 route('PATCH', '/settings', updateSettings, { admin: true })
+route('POST', '/admin/siat/sync', adminSyncSiat, { admin: true })
 route('POST', '/settings/paylov/test', testPaylovConnection, { admin: true })
 
 export async function handle(req, res) {

@@ -104,7 +104,7 @@ const FAQ = [
   },
   {
     q: 'AI maslahatchi qanday ishlaydi?',
-    a: "AI maslahatchi real LLM (Gemini, Groq yoki zaxira provayder) orqali ekinlar, kasalliklar, o'g'itlash va sug'orish bo'yicha javob beradi. Faqat agro sohaga oid savollarga javob beradi. Har bir savol serverda hisoblanadi. Kuniga 50 ta bepul savol — fair-use limit.",
+    a: "AI maslahatchi real LLM (Gemini, Groq yoki zaxira provayder) hamda SIAT STAT rasmiy bozor narxlari bazasi (siat.stat.uz, 2013-yildan buyon oylik narxlar) asosida ekinlar, kasalliklar, o'g'itlash, sug'orish va mahsulotni qachon sotish bo'yicha javob beradi. Faqat agro sohaga oid savollarga javob beradi. Har bir savol serverda hisoblanadi. Kuniga 50 ta bepul savol — fair-use limit.",
   },
 ]
 

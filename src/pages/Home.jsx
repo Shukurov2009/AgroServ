@@ -25,7 +25,7 @@ import VideoCard from '../components/VideoCard'
 import SectionHeader from '../components/SectionHeader'
 import CategoryIcon from '../components/CategoryIcon'
 
-const QUICK_TAGS = ['Traktor', 'Olma', 'Karbamid', 'Agronom', 'Kombayn']
+const QUICK_TAGS = ['Traktor', 'Olma', "Bug'doy", 'Agronom', 'Kombayn']
 
 const STEPS = [
   {
@@ -123,7 +123,7 @@ export default function Home() {
               Fermer uchun hamma narsa. <span className="marker-lime">Bir joyda.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-[37rem] text-[14px] leading-relaxed text-stone-600 sm:text-[15.5px]">
-              Agro texnika, yangi meva-sabzavot, o'g'itlar, tajribali ustalar va agronomlar.
+              Agro texnika, yangi meva-sabzavot, urug'lik, tajribali ustalar va agronomlar.
               Sotib oling, soting, xizmat yollang va AI maslahat oling.
             </p>
 
@@ -135,7 +135,7 @@ export default function Home() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Traktor, olma, karbamid yoki agronom..."
+                placeholder="Traktor, olma, bug'doy yoki agronom..."
                 className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-[13px] text-emerald-950 outline-none placeholder:text-stone-400"
               />
               <button
@@ -427,7 +427,7 @@ export default function Home() {
           <SectionHeader
             eyebrow="Top mahsulotlar"
             title="Fermerlar eng ko'p tanlayotgan takliflar"
-            description="Tekshirilgan sotuvchilardan agro texnika, yangi hosil va sifatli o'g'itlar."
+            description="Tekshirilgan sotuvchilardan agro texnika, yangi hosil va sifatli urug'lik."
             action="Bozorga o'tish"
             actionTo="/bozor"
           />

@@ -1,15 +1,15 @@
 export const AI_SUGGESTIONS = [
   "Pomidorda barglari sariq bo'lib qoldi, nima qilay?",
   "Bug'doyni qanday o'g'itlash kerak?",
-  "Karbamidni qachon qo'llash to'g'ri?",
+  "Olmani qachon sotish kerak?",
   "Tomchilatib sug'orish tizimini qanday o'rnataman?",
-  "Olma bog'ini bahorda qanday parvarishlayman?",
-  "Pomidor ko'chatini issiqxonada qanday parvarishlayman?",
+  "Mol go'shti narxi qachon yuqori bo'ladi?",
+  "Pomidorni qachon sotish kerak?",
 ]
 
 export const AGRO_REFUSAL =
   "Kechirasiz, men faqat qishloq xo'jaligi va agro sohaga oid savollarga javob beraman. 🌱\n\n" +
-  "Ekinlar, ko'chat, urug', tuproq, o'g'itlash, sug'orish, o'simlik kasalliklari, zararkunandalar, chorvachilik, bog'dorchilik, agro texnika yoki hosilni sotish bo'yicha savol bering."
+  "Ekinlar, ko'chat, urug', tuproq, o'g'itlash, sug'orish, o'simlik kasalliklari, zararkunandalar, chorvachilik, bog'dorchilik, agro texnika, bozor narxlari yoki mahsulotni qachon sotish bo'yicha savol bering."
 
 const AGRO_HINTS = [
   'agro',
@@ -101,6 +101,35 @@ const AGRO_HINTS = [
   'melioratsiya',
   'irrigatsiya',
   'kochatxona',
+  // SIAT STAT bozor narxlari bazasidagi mahsulotlar va bozor savollari uchun tayanch so'zlar.
+  'guruch',
+  'arpa',
+  "jo'hori",
+  'kepak',
+  'shrot',
+  'shulxa',
+  'kombikorm',
+  "go'sht",
+  'tuxum',
+  'sut',
+  "sariyog'",
+  'kungaboqar',
+  'shakar',
+  'limon',
+  'baqlajon',
+  'qovoq',
+  'mayiz',
+  'siat',
+  'bozor narx',
+  'narxlar dinamikasi',
+  'qachon sot',
+  'sotish vaqti',
+  'sotish kerak',
+  'sotish uchun',
+  'hosilni sot',
+  'bozor tahlili',
+  'narxi qachon',
+  'narxi qanday',
 ]
 
 const OFF_TOPIC_HINTS = [

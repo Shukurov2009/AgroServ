@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { handle } from '../api/_lib/router.js'
 import { query } from '../api/_lib/db.js'
+import { getMarketDataset } from '../api/_lib/siat.js'
+import { buildMarketInsight } from '../api/_lib/marketAnalysis.js'
 
 function makeReq({ method = 'GET', path = '/', body, headers = {} }) {
   return {
@@ -67,6 +69,7 @@ const sellerEmail = `test+seller-${suffix}@example.test`
 const buyerEmail = `test+buyer-${suffix}@example.test`
 const workerEmail = `test+worker-${suffix}@example.test`
 const deliveryEmail = `test+delivery-${suffix}@example.test`
+const ogitBuyerEmail = `test+ogitbuyer-${suffix}@example.test`
 const password = 'TestParol#2026'
 const adminPassword = process.env.TEST_ADMIN_PASSWORD
 let promoUsesBefore = null
@@ -96,7 +99,7 @@ async function deleteTestUsers(ids) {
 }
 
 async function cleanup() {
-  const emails = [sellerEmail, buyerEmail, workerEmail, deliveryEmail]
+  const emails = [sellerEmail, buyerEmail, workerEmail, deliveryEmail, ogitBuyerEmail]
   const users = await query('SELECT id FROM users WHERE email = ANY($1)', [emails])
   if (promoUsesBefore !== null) {
     await query('UPDATE promo_codes SET uses = $1 WHERE code = $2', [promoUsesBefore, 'AGRO10'])
@@ -770,6 +773,269 @@ try {
   const workerRow = await query('SELECT id FROM users WHERE email = $1', [workerEmail])
   const sellerId = sellerRow.rows[0].id
   const workerId = workerRow.rows[0].id
+
+  // --- SIAT STAT bozor narxlari API va tahlil moduli ---
+  const marketList = await call('GET', '/api/market-prices')
+  assert(
+    marketList.status === 200 &&
+      marketList.data.productCount >= 40 &&
+      marketList.data.products.length >= 40 &&
+      marketList.data.source?.name === 'SIAT STAT' &&
+      marketList.data.source?.datasetCode === '1.11.03.0002' &&
+      /^\d{4}-\d{2}$/.test(marketList.data.latestPeriod || '') &&
+      marketList.data.periods.length >= 100,
+    'SIAT bozor mahsulotlari ro‘yxati qaytadi',
+    {
+      status: marketList.status,
+      count: marketList.data?.productCount,
+      latest: marketList.data?.latestPeriod,
+    },
+  )
+
+  const appleSummary = marketList.data.products.find((item) => item.code === '0040')
+  const eggSummary = marketList.data.products.find((item) => item.code === '034')
+  assert(
+    appleSummary?.unit === '1 kg' &&
+      eggSummary?.unit === '10 dona' &&
+      appleSummary?.latest?.price > 0 &&
+      eggSummary?.latest?.price > 0,
+    "SIAT mahsulotlarining o'lchov birligi va oxirgi narxi to'g'ri qaytadi",
+    { apple: appleSummary, egg: eggSummary },
+  )
+
+  const appleDetail = await call('GET', '/api/market-prices?code=0040')
+  const appleAnalysis = appleDetail.data?.analysis
+  assert(
+    appleDetail.status === 200 &&
+      appleDetail.data.product?.code === '0040' &&
+      appleDetail.data.product.prices.length >= 100 &&
+      appleDetail.data.product.prices.at(-1).period === appleDetail.data.product.latest.period &&
+      appleAnalysis?.seasonal?.peakMonths?.length === 3 &&
+      appleAnalysis?.seasonal?.troughMonths?.length === 3 &&
+      appleAnalysis.influencers.length > 0,
+    'SIAT mahsulot tafsiloti, to‘liq narxlar va mavsumiy tahlilni qaytaradi',
+    {
+      status: appleDetail.status,
+      prices: appleDetail.data?.product?.prices?.length,
+      peak: appleAnalysis?.seasonal?.peakMonths,
+      influencers: appleAnalysis?.influencers?.length,
+    },
+  )
+
+  const missingMarket = await call('GET', '/api/market-prices?code=yoq')
+  assert(
+    missingMarket.status === 404 && missingMarket.data.code === 'MARKET_PRODUCT_NOT_FOUND',
+    "mavjud bo'lmagan SIAT mahsuloti 404 qaytaradi",
+    missingMarket,
+  )
+
+  const dataset = await getMarketDataset()
+  const appleInsight = buildMarketInsight('Olmani qachon sotish kerak?', dataset)
+  assert(
+    appleInsight?.hasTarget &&
+      appleInsight.targetCodes.includes('0040') &&
+      appleInsight.analyses[0].seasonal?.peakMonths?.length === 3 &&
+      appleInsight.analyses[0].seasonal?.troughMonths?.length === 3 &&
+      appleInsight.analyses[0].influencers.length > 0 &&
+      appleInsight.fallbackReply.includes('SIAT STAT') &&
+      appleInsight.fallbackReply.includes('/kg'),
+    'SIAT tahlili olma uchun cho‘qqi, pasayish va ta’sir qiluvchi mahsulotlarni aniqlaydi',
+    { codes: appleInsight?.targetCodes, fallback: appleInsight?.fallbackReply?.slice(0, 200) },
+  )
+
+  const flourInsight = buildMarketInsight("Bug'doy narxi va un narxi qanday bog'liq?", dataset)
+  assert(
+    flourInsight?.targetCodes.includes('0004') && flourInsight.targetCodes.includes('0012'),
+    "SIAT tahlili bir nechta mahsulotni va un iborasini taniydi",
+    flourInsight?.targetCodes,
+  )
+
+  const eggInsight = buildMarketInsight("Tuxum narxi qachon ko'tariladi?", dataset)
+  assert(
+    eggInsight?.analyses?.[0]?.unit === '10 dona' &&
+      eggInsight.fallbackReply.includes('/10 dona'),
+    'tuxum tahlilida 10 dona birligi ishlatiladi',
+    eggInsight?.fallbackReply?.slice(0, 180),
+  )
+
+  assert(
+    buildMarketInsight("Bug'doyni qanday o'g'itlash kerak?", dataset) === null,
+    "agronomik o'g'itlash savoli bozor tahliliga tortilmaydi",
+  )
+
+  const aiMarket = await call('POST', '/api/ai/chat', {
+    cookie: sellerCookie,
+    body: { message: 'Olmani qachon sotish kerak?' },
+  })
+  assert(
+    aiMarket.status === 200 &&
+      aiMarket.data.offTopic === false &&
+      typeof aiMarket.data.reply === 'string' &&
+      aiMarket.data.reply.length >= 120 &&
+      /\d/.test(aiMarket.data.reply) &&
+      [
+        'siat',
+        'gemini',
+        'groq',
+        'openrouter',
+        'openai',
+        'llm7',
+        'ovh',
+        'pollinations',
+        'cache',
+      ].includes(aiMarket.data.source),
+    'AI bozor savoliga SIAT tahlili asosida javob beradi',
+    {
+      status: aiMarket.status,
+      source: aiMarket.data?.source,
+      provider: aiMarket.data?.provider,
+      reply: aiMarket.data?.reply?.slice(0, 200),
+    },
+  )
+
+  const anonSiatSync = await call('POST', '/api/admin/siat/sync')
+  assert(anonSiatSync.status === 401, 'SIAT sinxronlash tizimga kirishni talab qiladi', anonSiatSync)
+  const sellerSiatSync = await call('POST', '/api/admin/siat/sync', { cookie: sellerCookie })
+  assert(sellerSiatSync.status === 403, 'oddiy foydalanuvchi SIAT sinxronlay olmaydi', sellerSiatSync)
+
+  // --- O'g'it savdosi olib tashlangan: server tomonda kategoriya cheklovi ---
+  const blockedOgitCreate = await call('POST', '/api/products', {
+    cookie: sellerCookie,
+    body: {
+      title: "Karbamid o'g'it",
+      category: 'ogit',
+      price: 20000,
+      stock: 5,
+      unit: 'kg',
+      region: 'Toshkent',
+      imageUrl: 'https://example.test/ogit.jpg',
+    },
+  })
+  assert(
+    blockedOgitCreate.status === 400 && blockedOgitCreate.data.code === 'CATEGORY_REMOVED',
+    "o'g'it kategoriyasida mahsulot yaratib bo'lmaydi",
+    blockedOgitCreate,
+  )
+
+  const blockedOgitVariant = await call('POST', '/api/products', {
+    cookie: sellerCookie,
+    body: {
+      title: 'Mineral fertilizer',
+      category: 'O‘g‘it',
+      price: 20000,
+      stock: 5,
+      unit: 'kg',
+      region: 'Toshkent',
+      imageUrl: 'https://example.test/ogit.jpg',
+    },
+  })
+  assert(
+    blockedOgitVariant.status === 400 && blockedOgitVariant.data.code === 'CATEGORY_REMOVED',
+    "o'g'it kategoriyasining apostrofli varianti ham rad etiladi",
+    blockedOgitVariant,
+  )
+
+  const blockedOgitPatch = await call('PATCH', `/api/products/${productId}`, {
+    cookie: sellerCookie,
+    body: { category: 'ogit' },
+  })
+  assert(
+    blockedOgitPatch.status === 400 && blockedOgitPatch.data.code === 'CATEGORY_REMOVED',
+    "mahsulot kategoriyasini o'g'itga o'zgartirib bo'lmaydi",
+    blockedOgitPatch,
+  )
+
+  const legacyOgitResult = await query(
+    `INSERT INTO products
+       (seller_id, title, category, price, unit, stock, description, region, emoji, gradient, image_url, status)
+     VALUES ($1, 'Eski o''g''it e''loni', 'ogit', 15000, 'kg', 5, 'Legacy e''lon', 'Toshkent', '🧪',
+             'from-emerald-300 via-green-400 to-teal-600', 'https://example.test/legacy-ogit.jpg', 'active')
+     RETURNING id`,
+    [sellerId],
+  )
+  const legacyOgitId = legacyOgitResult.rows[0].id
+
+  const publicBootstrapOgit = await call('GET', '/api/bootstrap')
+  assert(
+    !publicBootstrapOgit.data.products.some((item) => item.id === legacyOgitId),
+    "eski o'g'it e'loni ommaviy bozordan yashiriladi",
+    publicBootstrapOgit.data.products?.filter((item) => item.id === legacyOgitId),
+  )
+  // Xaridorning eski sessiyasi parol tiklash testlarida o'chirilgan bo'ladi — yangi sessiya olamiz.
+  const ogitBuyer = await call('POST', '/api/auth/register', {
+    body: { name: 'Test Ogit Xaridor', email: ogitBuyerEmail, password, role: 'buyer', region: 'Toshkent' },
+  })
+  assert(ogitBuyer.status === 200 && ogitBuyer.cookie, "o'g'it cheklovi uchun yangi xaridor yaratildi", ogitBuyer)
+  const ogitBuyerCookie = ogitBuyer.cookie
+  const buyerId = ogitBuyer.data.user.id
+
+  const buyerBootstrapOgit = await call('GET', '/api/bootstrap', { cookie: ogitBuyerCookie })
+  assert(
+    !buyerBootstrapOgit.data.products.some((item) => item.id === legacyOgitId),
+    "boshqa foydalanuvchi eski o'g'it e'lonini ko'rmaydi",
+    buyerBootstrapOgit.data.products?.filter((item) => item.id === legacyOgitId),
+  )
+  const sellerBootstrapOgit = await call('GET', '/api/bootstrap', { cookie: sellerCookie })
+  assert(
+    sellerBootstrapOgit.data.products.some((item) => item.id === legacyOgitId),
+    "egasi eski o'g'it e'lonini ko'radi",
+    sellerBootstrapOgit.data.products?.filter((item) => item.id === legacyOgitId),
+  )
+
+  const blockedOgitUpdate = await call('PATCH', `/api/products/${legacyOgitId}`, {
+    cookie: sellerCookie,
+    body: { title: 'Yangi nom' },
+  })
+  assert(
+    blockedOgitUpdate.status === 400 && blockedOgitUpdate.data.code === 'CATEGORY_REMOVED',
+    "eski o'g'it e'loni tahrirlanmaydi",
+    blockedOgitUpdate,
+  )
+
+  const blockedOgitCart = await call('POST', '/api/cart', {
+    cookie: ogitBuyerCookie,
+    body: { productId: legacyOgitId, qty: 1 },
+  })
+  assert(
+    blockedOgitCart.status === 400 && blockedOgitCart.data.code === 'CATEGORY_REMOVED',
+    "eski o'g'it e'lonini savatga qo'shib bo'lmaydi",
+    blockedOgitCart,
+  )
+
+  await query(
+    `INSERT INTO cart_items (user_id, product_id, qty) VALUES ($1, $2, 1)
+     ON CONFLICT (user_id, product_id) DO UPDATE SET qty = 1`,
+    [buyerId, legacyOgitId],
+  )
+  const blockedOgitCartQty = await call('PATCH', `/api/cart/${legacyOgitId}`, {
+    cookie: ogitBuyerCookie,
+    body: { qty: 2 },
+  })
+  assert(
+    blockedOgitCartQty.status === 400 && blockedOgitCartQty.data.code === 'CATEGORY_REMOVED',
+    "savatdagi eski o'g'it e'loni miqdorini o'zgartirib bo'lmaydi",
+    blockedOgitCartQty,
+  )
+
+  const blockedOgitCheckout = await call('POST', '/api/checkout', {
+    cookie: ogitBuyerCookie,
+    body: { items: [{ type: 'product', refId: legacyOgitId, qty: 1 }], method: 'cash' },
+  })
+  assert(
+    blockedOgitCheckout.status === 400 && blockedOgitCheckout.data.code === 'CATEGORY_REMOVED',
+    "eski o'g'it e'loni bo'yicha buyurtma berib bo'lmaydi",
+    blockedOgitCheckout,
+  )
+
+  await query('DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2', [buyerId, legacyOgitId])
+  const deletedLegacyOgit = await call('DELETE', `/api/products/${legacyOgitId}`, {
+    cookie: sellerCookie,
+  })
+  assert(
+    deletedLegacyOgit.status === 200 && deletedLegacyOgit.data.deleted,
+    "egasi eski o'g'it e'lonini o'chira oladi",
+    deletedLegacyOgit,
+  )
 
   // Test uchun karta allaqachon ulangan holatga keltiramiz (real oqimda buni
   // faqat provayder + SMS kod tasdiqlaydi). Pul yechish mantiqini tekshiramiz.

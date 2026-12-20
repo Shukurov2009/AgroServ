@@ -82,7 +82,7 @@ export default function SellerStore() {
 
   function makeEmptyForm(user) {
     const category = ROLE_DEFAULT_CATEGORY[user?.role] || 'meva'
-    const emoji = category === 'texnika' ? '🚜' : category === 'ogit' ? '🧪' : '🍎'
+    const emoji = category === 'texnika' ? '🚜' : '🍎'
     return {
       title: '',
       category,
@@ -577,7 +577,7 @@ export default function SellerStore() {
                 onChange={(event) => setForm({ ...form, category: event.target.value })}
                 className="input"
               >
-                {CATEGORIES.filter((item) => ['texnika', 'meva', 'ogit'].includes(item.id)).map((item) => (
+                {CATEGORIES.filter((item) => ['texnika', 'meva'].includes(item.id)).map((item) => (
                   <option key={item.id} value={item.id}>{item.label}</option>
                 ))}
               </select>

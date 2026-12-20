@@ -83,15 +83,6 @@ export const CATEGORIES = [
     soft: 'bg-lime-50 text-lime-800 border-lime-200',
   },
   {
-    id: 'ogit',
-    label: "O'g'itlar",
-    short: "O'g'it",
-    icon: '🧪',
-    description: 'Mineral va organik ozuqalar, NPK komplekslari',
-    gradient: 'from-emerald-400 via-emerald-600 to-emerald-800',
-    soft: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-  },
-  {
     id: 'xizmat',
     label: 'Texnika xizmati',
     short: 'Xizmat',
@@ -176,7 +167,7 @@ export const ROLES = {
     label: 'Mahsulot sotuvchisi',
     short: 'Mahsulot',
     icon: '🏪',
-    description: "O'g'it, dori va boshqa agro mahsulotlarini sotish",
+    description: "Agro mahsulotlar, urug'lik va bog' jihozlarini sotish",
     badge: 'bg-sky-50 text-sky-700 border-sky-200',
   },
   equipment_seller: {
@@ -271,7 +262,7 @@ export function isBuyerRole(role) {
 export const ROLE_DEFAULT_CATEGORY = {
   vegetable_seller: 'meva',
   fruit_seller: 'meva',
-  product_seller: 'ogit',
+  product_seller: 'meva',
   equipment_seller: 'texnika',
   seller: 'meva',
 }

@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "db:init": "node --env-file=.env.local scripts/init-db.mjs"
+    "db:init": "node --env-file=.env.local scripts/init-db.mjs",
+    "siat:sync": "node --env-file=.env.local scripts/sync-siat.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

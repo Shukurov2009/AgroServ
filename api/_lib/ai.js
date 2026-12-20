@@ -1,4 +1,6 @@
 import { AGRO_REFUSAL, isOffTopic } from '../../src/lib/ai.js'
+import { getMarketDataset } from './siat.js'
+import { buildMarketInsight, MARKET_SYSTEM_RULES, normalizeMarketText } from './marketAnalysis.js'
 
 const MAX_HISTORY = 8
 const MAX_MESSAGE = 2000
@@ -13,7 +15,7 @@ const SYSTEM_PROMPT = `Sen "AgroServ AI" agronom maslahatchisisan. Sening yagona
 
 Qoidalar:
 1. Agar savol ANIQ agro sohaga oid bo'lmasa (dasturlash, IT, siyosat, sport, o'yin, inson tibbiyoti, moliya, kripto, umumiy ta'lim, huquq, sayohat, moda, shaxsiy munosabatlar), faqat "OFF_TOPIC" so'zini qaytar.
-2. Agar savol agroga oid bo'lsa — ekin, tuproq, o'g'it, sug'orish, kasallik, zararkunanda, chorva, bog', texnika, hosil, agro bozor yoki fermer xo'jaligi haqida bo'lsa — hech qachon "OFF_TOPIC" yozma, har doim javob ber. Agro va boshqa mavzu aralash bo'lsa, faqat agro qismiga javob ber.
+2. Agar savol agroga oid bo'lsa — ekin, tuproq, o'g'it, sug'orish, kasallik, zararkunanda, chorva, bog', texnika, hosil, agro bozor, mahsulot narxi yoki uni qachon sotish haqida bo'lsa — hech qachon "OFF_TOPIC" yozma, har doim javob ber. Agro va boshqa mavzu aralash bo'lsa, faqat agro qismiga javob ber.
 3. Agro savolga to'liq, erkin va amaliy javob ber. Tayyor shablon yoki oldindan yozilgan javobdan foydalanma — savolni tahlil qil va aynan shu savolga javob ber. Javobni 3-8 jumla yoki 3-6 bandli ro'yxat bilan yoz; umumiy kirish va takror gaplardan voz kech.
 4. Savolda bir nechta usul yoki variant so'ralsa, asosiylarini sanab o't va qaysi holatda qaysi biri mosligini tushuntir. Barcha mayda variantlarni sanash shart emas.
 5. Javobni o'zbek tilida (lotin yozuvida), sodda va aniq yoz. Kerak bo'lsa ro'yxat ishlat. Yozishdan oldin imlo va grammatikani tekshir; "bog'", "purkash", "kasallik", "o'g'it", "sug'orish" kabi so'zlarni to'g'ri yoz. Inglizcha atamalarni faqat ilmiy nom sifatida qavs ichida yoz.
@@ -23,7 +25,7 @@ Qoidalar:
 9. Agar rasm yuborilsa, barg, meva, poya yoki zararkunanda belgilarini tahlil qil. Rasmda ko'rinmayotgan narsani taxmin qilma.
 10. Agar foydalanuvchi salomlashsa, qisqa salomlash va darhol savolga o't. Salomlashmasa, salomlashma.
 11. O'zingni tanishtirma va nimalar qila olishingni sanab o'tma; birinchi jumladan boshlab faqat savolga javob ber. Faqat so'ralsa "AgroServ AI maslahatchisi" deb ayt. O'zingni inson deb ko'rsatma.
-12. Javobda boshqa til yoki mavzuni aralashtirma. Faqat o'zbek lotin alifbosidagi harflardan foydalan; boshqa alifbo harflarini, diakritik belgilarni va inglizcha so'zlarni aralashtirma. Faqat agro soha.`
+12. Javobda boshqa til yoki mavzuni aralashtirma. Faqat o'zbek lotin alifbosidagi harflardan foydalan; boshqa alifbo harflarini, diakritik belgilarni va inglizcha so'zlarni aralashtirma (SIAT STAT, siat.stat.uz, kg va litr kabi rasmiy nom hamda birliklar bundan mustasno). Faqat agro soha.`
 
 const PROVIDER_SETTINGS = {
   gemini: {
@@ -105,10 +107,11 @@ const SCRIPT_GLITCH_PATTERN =
   /[\u00C0-\u00FF\u0100-\u024F\u0250-\u02BA\u02C0-\u02FF\u0370-\u03FF\u0400-\u04FF\u0600-\u06FF\u3000-\u9FFF\uFFFD]/
 
 const ENGLISH_WORDS =
-  /\b(?:the|and|with|from|this|that|your|you|are|was|were|will|would|can|could|should|must|may|might|have|has|had|not|but|for|its|their|there|then|than|when|where|which|what|who|how|why|all|any|also|more|less|very|good|best|better|use|using|used|apply|avoid|ensure|check|remove|treat|treatment|spray|fertilizer|compost|mulch|rotate|resistant|variety|symptom|symptoms|cause|causes|solution|recommendation|organic|chemical|stage|growth|soil|water|plant|plants|leaf|leaves|fruit|root|roots|seed|seeds|harvest|yield|nutrient|nutrients|deficiency|potassium|nitrogen|phosphorus|calcium|magnesium|sulfur|disease|diseases|pest|pests|watering|temperature|humidity|infected|healthy|wilting|chlorosis|greening|spots|fungus)\b/gi
+  /\b(?:the|and|with|from|this|that|your|you|are|was|were|will|would|can|could|should|must|might|have|has|had|not|but|for|its|their|there|then|than|when|where|which|what|who|how|why|all|any|also|more|less|very|good|best|better|use|using|used|apply|avoid|ensure|check|remove|treat|treatment|spray|fertilizer|compost|mulch|rotate|resistant|variety|symptom|symptoms|cause|causes|solution|recommendation|organic|chemical|stage|growth|soil|water|plant|plants|leaf|leaves|fruit|root|roots|seed|seeds|harvest|yield|nutrient|nutrients|deficiency|potassium|nitrogen|phosphorus|calcium|magnesium|sulfur|disease|diseases|pest|pests|watering|temperature|humidity|infected|healthy|wilting|chlorosis|greening|spots|fungus)\b/gi
 
+// "may" olib tashlangan: o'zbekcha "May" oyi inglizcha modal fe'l bilan bir xil yoziladi.
 const UZBEK_MARKERS =
-  /\b(?:va|bilan|uchun|kerak|bo'ladi|qilish|qiling|qilinadi|sug'orish|barg|barglari|tuproq|o'simlik|kasallik|o'g'it|ekin|hosil|suv|kun|yil|ham|agar|lekin|yoki|shu|juda|yaxshi|zarar|davolash|ekish|parvarish|namlik|harorat|urug'|ko'chat|zararkunanda|preparat|hosilni)\b/i
+  /\b(?:va|bilan|uchun|kerak|bo'ladi|qilish|qiling|qilinadi|sug'orish|barg|barglari|tuproq|o'simlik|kasallik|o'g'it|ekin|hosil|suv|kun|yil|ham|agar|lekin|yoki|shu|juda|yaxshi|zarar|davolash|ekish|parvarish|namlik|harorat|urug'|ko'chat|zararkunanda|preparat|hosilni|narx|narxi|sotish|bozor|mavsum|oylar|indeks|korrelyatsiya|ma'lumot)\b/i
 
 const SUSPICIOUS_WORDS =
   /\b(?:jiggari|hoq|suyalti|shimadgan|xuddisidan|pangsimon|toshqichlashib|folyalar|yingilikt|sovg'a|anomal|xora|o'rganilayotgan|tomirhelda)\b/i
@@ -240,7 +243,7 @@ function sanitizeHistory(history) {
     }))
 }
 
-async function callProvider(provider, { message, history, imageDataUrl, timeoutMs }) {
+async function callProvider(provider, { message, history, imageDataUrl, timeoutMs, marketInsight }) {
   const headers = { 'content-type': 'application/json' }
   if (provider.key) headers.authorization = `Bearer ${provider.key}`
   if (provider.provider === 'openrouter') {
@@ -255,19 +258,23 @@ async function callProvider(provider, { message, history, imageDataUrl, timeoutM
       ]
     : message
 
+  const systemContent = marketInsight
+    ? `${SYSTEM_PROMPT}\n\n${MARKET_SYSTEM_RULES}\n\n${marketInsight.promptContext}`
+    : SYSTEM_PROMPT
+
   const response = await fetch(provider.url, {
     method: 'POST',
     headers,
     body: JSON.stringify({
       model: provider.model,
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: systemContent },
         ...sanitizeHistory(history),
         { role: 'user', content: userContent },
       ],
-      temperature: 0.5,
+      temperature: marketInsight ? 0.3 : 0.5,
       // Kalitsiz bepul provayderlarda kunlik token limitini tejash uchun qisqaroq javob.
-      max_tokens: provider.maxTokens,
+      max_tokens: marketInsight ? Math.max(provider.maxTokens, 1100) : provider.maxTokens,
     }),
     signal: AbortSignal.timeout(Math.max(5_000, Math.min(provider.timeout, timeoutMs))),
   })
@@ -300,20 +307,74 @@ async function callProvider(provider, { message, history, imageDataUrl, timeoutM
   }
 }
 
+async function loadMarketInsight(message, imageDataUrl) {
+  if (imageDataUrl || !message) return null
+  try {
+    const dataset = await getMarketDataset()
+    return buildMarketInsight(message, dataset)
+  } catch (error) {
+    console.error('[ai] SIAT tahlili yuklanmadi:', error.message)
+    return null
+  }
+}
+
+const MARKET_NAME_STOPWORDS = new Set([
+  'yangi',
+  'oliy',
+  'navli',
+  'nav',
+  'sog',
+  'ilgan',
+  'litr',
+  'dona',
+  'kg',
+  'uni',
+  'yogi',
+  'goshti',
+])
+
+// Model javobi SIAT raqamlariga tayanmagan yoki juda qisqa bo'lsa, ishonchli tahlilga qaytamiz.
+function marketReplyLooksValid(reply, insight) {
+  const text = String(reply || '')
+  if (text.length < 160) return false
+  const digitCount = (text.match(/\d/g) || []).length
+  if (digitCount < 4) return false
+  if (insight.hasTarget) {
+    const tokens = normalizeMarketText(insight.analyses[0]?.name || '')
+      .split(' ')
+      .filter((token) => token.length >= 3 && !/^\d/.test(token) && !MARKET_NAME_STOPWORDS.has(token))
+    const keyToken = tokens[0] || ''
+    if (keyToken && !normalizeMarketText(text).includes(keyToken)) return false
+  }
+  return true
+}
+
 export async function generateAiReply({ message, history, imageDataUrl, apiKey }) {
   const cleanMessage = String(message || '').trim()
   if (!cleanMessage && !imageDataUrl) {
     return { reply: 'Savolingizni yozing.', offTopic: false, source: 'guard' }
   }
 
+  const marketInsight = await loadMarketInsight(cleanMessage, imageDataUrl)
+  const marketFallback = () =>
+    marketInsight
+      ? {
+          reply: marketInsight.fallbackReply,
+          offTopic: false,
+          source: 'siat',
+          model: 'SIAT STAT',
+          market: true,
+        }
+      : null
+
   // Aniq agro bo'lmagan savollarni LLM chaqiruvidan oldin to'sish
-  if (!imageDataUrl && isOffTopic(cleanMessage)) {
+  if (!imageDataUrl && isOffTopic(cleanMessage) && !marketInsight?.hasTarget) {
     return { reply: AGRO_REFUSAL, offTopic: true, source: 'guard' }
   }
 
   const allCandidates = providerCandidates(apiKey)
   if (!allCandidates.length) {
-    return { reply: AI_UNAVAILABLE, offTopic: false, source: 'not-configured' }
+    return marketFallback() || { reply: AI_UNAVAILABLE, offTopic: false, source: 'not-configured' }
   }
 
   const candidates = imageDataUrl
@@ -321,7 +382,7 @@ export async function generateAiReply({ message, history, imageDataUrl, apiKey }
     : allCandidates
 
   if (!candidates.length) {
-    return { reply: AI_UNAVAILABLE, offTopic: false, source: 'no-vision' }
+    return marketFallback() || { reply: AI_UNAVAILABLE, offTopic: false, source: 'no-vision' }
   }
 
   const deadline = Date.now() + TOTAL_BUDGET_MS
@@ -339,10 +400,13 @@ export async function generateAiReply({ message, history, imageDataUrl, apiKey }
           history,
           imageDataUrl,
           timeoutMs: remaining,
+          marketInsight,
         })
         const content = response.content
 
         if (/\bOFF[\s_-]*TOPIC\b/i.test(content)) {
+          const fallback = marketFallback()
+          if (fallback) return fallback
           return {
             reply: AGRO_REFUSAL,
             offTopic: true,
@@ -355,8 +419,11 @@ export async function generateAiReply({ message, history, imageDataUrl, apiKey }
         if (!cleaned) throw new Error(`${provider.provider}: bo'sh javob`)
         if (response.finishReason === 'length') cleaned = trimIncomplete(cleaned)
 
-        if (looksGlitched(cleaned)) {
-          console.warn(`[ai] ${provider.provider} sifatsiz javob qaytardi, keyingi provayder sinaladi`)
+        const marketInvalid = Boolean(marketInsight) && !marketReplyLooksValid(cleaned, marketInsight)
+        if (looksGlitched(cleaned) || marketInvalid) {
+          console.warn(
+            `[ai] ${provider.provider} ${marketInvalid ? 'SIAT tahliliga mos javob bermadi' : 'sifatsiz javob qaytardi'}, keyingi provayder sinaladi`,
+          )
           lastError = new Error(`${provider.provider}: sifatsiz javob`)
           break
         }
@@ -366,6 +433,7 @@ export async function generateAiReply({ message, history, imageDataUrl, apiKey }
           offTopic: false,
           source: provider.provider,
           model: provider.model,
+          market: Boolean(marketInsight),
         }
       } catch (error) {
         lastError = error
@@ -387,5 +455,10 @@ export async function generateAiReply({ message, history, imageDataUrl, apiKey }
     }
   }
 
+  const fallback = marketFallback()
+  if (fallback) {
+    console.warn('[ai] Barcha provayderlar muvaffaqiyatsiz — SIAT tahlilidan aniq javob qaytarildi')
+    return fallback
+  }
   throw lastError || new Error('Barcha AI provayderlari ishlamadi')
 }
